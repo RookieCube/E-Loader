@@ -8,7 +8,7 @@
 
 E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `主程序.el`，用 `elc` 编译成 `.elmod` 包，再由 E-Loader 在 Minecraft 26.2 中加载、调用入口子程序、派发字节码钩子。
 
-## 当前状态（2.6.0）
+## 当前状态（2.7.0）
 
 - 已在 **Minecraft 26.2 专用服务端** 与 **Minecraft 26.2 客户端**（Xvfb 虚拟显示 + Mesa 软件渲染）上跑通完整链路：`易语言源码 → elc 编译 → .elmod → 加载 → 入口子程序 → 易语言注册钩子 → MinecraftServer.tickServer / stopServer 与 Minecraft.tick / stop 回调 → 模组数据文件`。
 - 支持**易语言核心语法子集**（见 [docs/易语言语法.md](docs/易语言语法.md)）：`.版本`、`.程序集`、`.程序集变量`、`.子程序`、`.参数`、`.局部变量`、`.如果真`、`.如果 / .否则 / .如果结束`、`.计次循环首/尾`、`.判断循环首/尾`、`.循环判断首/尾`、`.变量循环首/尾`、`返回`、`跳出循环`、`到循环尾`、完整表达式与内置命令。
@@ -69,6 +69,14 @@ E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `�
 - 内容注册表雏形：`置注册表项`、`取注册表项`、`取注册表项个数`、`取注册表项键`（内存有序表，不碰 MC 注册表）。
 - `examples/keytest` 与 `scripts/smoke-test-keys.sh` 更新：xdotool 点击鼠标 + A + B，B 触发绑定回调停客户端。
 - M2（Fabric API 子集）到此告一段落；下一轮进入 M3（JEI 最小移植）。
+
+## v2.7.0 变更
+
+- 新增反射命令：`调用方法 (对象, 方法名, 参数数组)`、`取字段 (对象, 字段名)`、`置字段 (对象, 字段名, 值)`。
+- 修复 `登记界面渲染事件`：改为 `Screen#extractRenderStateWithTooltipAndSubtitles` 的 **tail**，面板才能画在屏幕内容之上。
+- 新增 `examples/jei`（JEI 简易移植，M3 最小可验证版）：注册表物品 / 配方、按 J 开关面板、渲染事件里用 `fill` + `text` 绘制；`scripts/smoke-test-jei.sh` 全通过。
+- 26.2 绘制经验写进文档：`GuiGraphicsExtractor.text` 颜色是 ARGB（alpha=0 直接 return）；叠加前先 `nextStratum()`；截图见 [docs/jei-简易移植-截图.png](docs/jei-简易移植-截图.png)。
+- 未做（M3b）：配方分类 / 翻页 / 搜索、物品图标、真实物品注册表。
 
 ## 快速开始
 
@@ -471,6 +479,7 @@ E-Loader 是一个史诗级项目。下面这些没有一条是法律承诺，�
 - [docs/发布说明-v2.4.0.md](docs/发布说明-v2.4.0.md) — E-Loader 2.4.0 发布说明
 - [docs/发布说明-v2.5.0.md](docs/发布说明-v2.5.0.md) — E-Loader 2.5.0 发布说明
 - [docs/发布说明-v2.6.0.md](docs/发布说明-v2.6.0.md) — E-Loader 2.6.0 发布说明
+- [docs/发布说明-v2.7.0.md](docs/发布说明-v2.7.0.md) — E-Loader 2.7.0 发布说明
 - [docs/命名规范.md](docs/命名规范.md) — 命名规范
 - [docs/安全审计报告.md](docs/安全审计报告.md) — 安全审计报告
 - [docs/已知问题.md](docs/已知问题.md) — 已知问题

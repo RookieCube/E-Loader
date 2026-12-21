@@ -107,5 +107,8 @@ public final class Builtins {
         add("取注册表项", A, E, "取注册表项", T, T);
         add("取注册表项个数", I, E, "取注册表项个数", T);
         add("取注册表项键", T, E, "取注册表项键", T, I);
+        add("调用方法", A, E, "调用方法", A, T, A);
+        add("取字段", A, E, "取字段", A, T);
+        add("置字段", V, E, "置字段", A, T, A);
     }
 }

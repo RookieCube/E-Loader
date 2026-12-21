@@ -132,7 +132,7 @@ public final class ELoader {
     }
 
     public static void 登记界面渲染事件(String 子程序名) {
-        挂("net.minecraft.client.gui.screens.Screen", "extractRenderStateWithTooltipAndSubtitles", "head", 子程序名);
+        挂("net.minecraft.client.gui.screens.Screen", "extractRenderStateWithTooltipAndSubtitles", "tail", 子程序名);
     }
 
     public static void 登记按键事件(String 子程序名) {
@@ -186,6 +186,83 @@ public final class ELoader {
         } catch (Throwable t) {
             throw new RuntimeException("调用无参方法失败: " + 方法名 + " -> " + t, t);
         }
+    }
+
+    private static final Object INCOMPATIBLE = new Object();
+
+    public static Object 调用方法(Object 对象, String 方法名, java.util.List<Object> 参数列表) {
+        if (对象 == null) throw new IllegalArgumentException("对象是空的，没法调用方法: " + 方法名);
+        Object[] args = 参数列表 == null ? new Object[0] : 参数列表.toArray();
+        java.lang.reflect.Method target = null;
+        Object[] converted = null;
+        for (java.lang.reflect.Method m : 对象.getClass().getMethods()) {
+            if (!m.getName().equals(方法名) || m.getParameterCount() != args.length) continue;
+            Class<?>[] pt = m.getParameterTypes();
+            Object[] conv = new Object[args.length];
+            boolean ok = true;
+            for (int i = 0; i < args.length; i++) {
+                Object c = 转换参数(args[i], pt[i]);
+                if (c == INCOMPATIBLE) { ok = false; break; }
+                conv[i] = c;
+            }
+            if (ok) { target = m; converted = conv; break; }
+        }
+        if (target == null) throw new RuntimeException("找不到匹配的方法: " + 方法名 + "（参数个数 " + args.length + "）");
+        try {
+            target.setAccessible(true);
+            return target.invoke(对象, converted);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw new RuntimeException("调用方法 " + 方法名 + " 抛异常: " + e.getCause(), e.getCause());
+        } catch (Throwable t) {
+            throw new RuntimeException("调用方法失败: " + 方法名 + " -> " + t, t);
+        }
+    }
+
+    private static Object 转换参数(Object arg, Class<?> want) {
+        if (want == int.class) { if (arg instanceof Number n) return n.intValue(); return INCOMPATIBLE; }
+        if (want == long.class) { if (arg instanceof Number n) return n.longValue(); return INCOMPATIBLE; }
+        if (want == double.class) { if (arg instanceof Number n) return n.doubleValue(); return INCOMPATIBLE; }
+        if (want == float.class) { if (arg instanceof Number n) return n.floatValue(); return INCOMPATIBLE; }
+        if (want == short.class) { if (arg instanceof Number n) return n.shortValue(); return INCOMPATIBLE; }
+        if (want == byte.class) { if (arg instanceof Number n) return n.byteValue(); return INCOMPATIBLE; }
+        if (want == char.class) { if (arg instanceof Character c) return c; if (arg instanceof Number n) return (char) n.intValue(); return INCOMPATIBLE; }
+        if (want == boolean.class) { if (arg instanceof Boolean b) return b; return INCOMPATIBLE; }
+        if (arg == null) return null;
+        if (want.isInstance(arg)) return arg;
+        return INCOMPATIBLE;
+    }
+
+    public static Object 取字段(Object 对象, String 字段名) {
+        if (对象 == null) throw new IllegalArgumentException("对象是空的，没法取字段: " + 字段名);
+        for (Class<?> c = 对象.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(字段名);
+                f.setAccessible(true);
+                return f.get(对象);
+            } catch (NoSuchFieldException e) {
+                // 继续向上找
+            } catch (Throwable t) {
+                throw new RuntimeException("取字段失败: " + 字段名 + " -> " + t, t);
+            }
+        }
+        throw new RuntimeException("找不到字段: " + 字段名);
+    }
+
+    public static void 置字段(Object 对象, String 字段名, Object 值) {
+        if (对象 == null) throw new IllegalArgumentException("对象是空的，没法置字段: " + 字段名);
+        for (Class<?> c = 对象.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(字段名);
+                f.setAccessible(true);
+                f.set(对象, 值);
+                return;
+            } catch (NoSuchFieldException e) {
+                // 继续向上找
+            } catch (Throwable t) {
+                throw new RuntimeException("置字段失败: " + 字段名 + " -> " + t, t);
+            }
+        }
+        throw new RuntimeException("找不到字段: " + 字段名);
     }
 
     public static int 取当前按键键码() {

@@ -422,6 +422,15 @@ public final class JavaGenerator {
             EplAst.VarDecl d = arrayArg(c.args.get(0), sc, c.line);
             return new Typed(d.name + ".clear()", EplType.VOID);
         }
+        if (c.name.equals("调用方法")) {
+            if (c.args.size() != 3) throw new GenError(c.line, "调用方法 需要 3 个参数：对象, 方法名, 参数数组。");
+            if (c.args.get(0) == null || c.args.get(1) == null || c.args.get(2) == null) throw new GenError(c.line, "调用方法 的参数不能为空。");
+            Typed obj = genExpr(c.args.get(0), sc);
+            Typed name = genExpr(c.args.get(1), sc);
+            if (name.type != EplType.TEXT) throw new GenError(c.line, "调用方法 的方法名必须是文本型。");
+            EplAst.VarDecl d = arrayArg(c.args.get(2), sc, c.line);
+            return new Typed("com.eloader.api.ELoader.调用方法(" + obj.code + ", " + name.code + ", " + d.name + ")", EplType.ANY);
+        }
         if (c.name.equals("加入成员")) {
             if (c.args.size() != 2) throw new GenError(c.line, "加入成员 需要 2 个参数：数组, 值。");
             EplAst.VarDecl d = arrayArg(c.args.get(0), sc, c.line);
