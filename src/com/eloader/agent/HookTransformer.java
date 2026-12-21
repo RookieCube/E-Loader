@@ -4,6 +4,7 @@ import com.eloader.hook.HookRegistry;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -22,7 +23,25 @@ public final class HookTransformer implements ClassFileTransformer {
         if (hooks == null || hooks.isEmpty()) return null;
         try {
             ClassReader cr = new ClassReader(classfileBuffer);
-            ClassWriter cw = new ClassWriter(cr, ClassWriter.COMPUTE_MAXS);
+            ClassWriter cw = new ClassWriter(cr, ClassWriter.COMPUTE_FRAMES) {
+                @Override
+                protected String getCommonSuperClass(String type1, String type2) {
+                    ClassLoader cl = loader != null ? loader : HookTransformer.class.getClassLoader();
+                    try {
+                        Class<?> c = Class.forName(type1.replace('/', '.'), false, cl);
+                        Class<?> d = Class.forName(type2.replace('/', '.'), false, cl);
+                        if (c.isAssignableFrom(d)) return type1;
+                        if (d.isAssignableFrom(c)) return type2;
+                        if (c.isInterface() || d.isInterface()) return "java/lang/Object";
+                        do {
+                            c = c.getSuperclass();
+                        } while (c != null && !c.isAssignableFrom(d));
+                        return c == null ? "java/lang/Object" : c.getName().replace('.', '/');
+                    } catch (Throwable t) {
+                        return "java/lang/Object";
+                    }
+                }
+            };
             cr.accept(new ClassVisitor(Opcodes.ASM9, cw) {
                 @Override
                 public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
@@ -58,6 +77,7 @@ public final class HookTransformer implements ClassFileTransformer {
         private final Type retType;
         private final int[] argSlots;
         private final int arraySlot;
+        private final int headResultSlot;
         private final int retTempSlot;
 
         HookMethodVisitor(MethodVisitor mv, String ownerClass, String methodName, String descriptor,
@@ -78,7 +98,8 @@ public final class HookTransformer implements ClassFileTransformer {
                 slot += argTypes[i].getSize();
             }
             this.arraySlot = slot;
-            this.retTempSlot = slot + 1;
+            this.headResultSlot = slot + 1;
+            this.retTempSlot = slot + 2;
         }
 
         @Override
@@ -99,8 +120,23 @@ public final class HookTransformer implements ClassFileTransformer {
             buildArgsArray();
             out.visitInsn(Opcodes.DUP);
             out.visitVarInsn(Opcodes.ASTORE, arraySlot);
+            emitDefaultValue(retType);
             out.visitMethodInsn(Opcodes.INVOKESTATIC, "com/eloader/hook/ELoaderHookRuntime", "dispatchHead",
-                    "(Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;)V", false);
+                    "(Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;Ljava/lang/Object;)Lcom/eloader/hook/ELoaderHookRuntime$HeadResult;", false);
+            out.visitVarInsn(Opcodes.ASTORE, headResultSlot);
+            Label notCancelled = new Label();
+            out.visitVarInsn(Opcodes.ALOAD, headResultSlot);
+            out.visitJumpInsn(Opcodes.IFNULL, notCancelled);
+            out.visitVarInsn(Opcodes.ALOAD, headResultSlot);
+            out.visitMethodInsn(Opcodes.INVOKESTATIC, "com/eloader/hook/ELoaderHookRuntime", "headResultValue",
+                    "(Lcom/eloader/hook/ELoaderHookRuntime$HeadResult;)Ljava/lang/Object;", false);
+            if (retType.getSort() == Type.VOID) {
+                out.visitInsn(Opcodes.POP);
+            } else {
+                unboxTo(retType);
+            }
+            out.visitInsn(returnOpcode(retType));
+            out.visitLabel(notCancelled);
             for (int i = 0; i < argTypes.length; i++) {
                 out.visitVarInsn(Opcodes.ALOAD, arraySlot);
                 pushInt(i);
@@ -129,6 +165,28 @@ public final class HookTransformer implements ClassFileTransformer {
                 out.visitMethodInsn(Opcodes.INVOKESTATIC, "com/eloader/hook/ELoaderHookRuntime", "dispatchTail",
                         "(Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false);
                 unboxTo(retType);
+            }
+        }
+
+        private void emitDefaultValue(Type t) {
+            switch (t.getSort()) {
+                case Type.BOOLEAN: case Type.BYTE: case Type.SHORT: case Type.CHAR: case Type.INT:
+                    out.visitInsn(Opcodes.ICONST_0); box(t); break;
+                case Type.LONG: out.visitInsn(Opcodes.LCONST_0); box(t); break;
+                case Type.FLOAT: out.visitInsn(Opcodes.FCONST_0); box(t); break;
+                case Type.DOUBLE: out.visitInsn(Opcodes.DCONST_0); box(t); break;
+                default: out.visitInsn(Opcodes.ACONST_NULL); break;
+            }
+        }
+
+        private static int returnOpcode(Type t) {
+            switch (t.getSort()) {
+                case Type.VOID: return Opcodes.RETURN;
+                case Type.BOOLEAN: case Type.BYTE: case Type.SHORT: case Type.CHAR: case Type.INT: return Opcodes.IRETURN;
+                case Type.LONG: return Opcodes.LRETURN;
+                case Type.FLOAT: return Opcodes.FRETURN;
+                case Type.DOUBLE: return Opcodes.DRETURN;
+                default: return Opcodes.ARETURN;
             }
         }
 

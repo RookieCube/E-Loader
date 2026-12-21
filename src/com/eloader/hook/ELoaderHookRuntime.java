@@ -18,15 +18,23 @@ public final class ELoaderHookRuntime {
         public final Object host;
         public final Object[] args;
         public final String point;
+        public final Object defaultValue;
         public Object returnValue;
         public boolean returnValueSet;
+        public boolean cancelled;
 
-        HookContext(Object host, Object[] args, String point, Object returnValue) {
+        HookContext(Object host, Object[] args, String point, Object returnValue, Object defaultValue) {
             this.host = host;
             this.args = args;
             this.point = point;
             this.returnValue = returnValue;
+            this.defaultValue = defaultValue;
         }
+    }
+
+    public static final class HeadResult {
+        public final Object value;
+        HeadResult(Object value) { this.value = value; }
     }
 
     public static HookContext currentContext() {
@@ -35,22 +43,30 @@ public final class ELoaderHookRuntime {
         return ctx;
     }
 
-    public static void dispatchHead(String key, Object host, Object[] args) {
-        run(key, host, args, "head", null, false);
+    public static HeadResult dispatchHead(String key, Object host, Object[] args, Object defaultValue) {
+        HookContext ctx = run(key, host, args, "head", defaultValue, defaultValue);
+        if (ctx == null || !ctx.cancelled) return null;
+        return new HeadResult(ctx.returnValueSet ? ctx.returnValue : defaultValue);
+    }
+
+    public static Object headResultValue(HeadResult r) {
+        return r == null ? null : r.value;
     }
 
     public static Object dispatchTail(String key, Object host, Object[] args, Object returnValue) {
-        return run(key, host, args, "tail", returnValue, true);
+        HookContext ctx = run(key, host, args, "tail", returnValue, null);
+        if (ctx == null) return returnValue;
+        return ctx.returnValueSet ? ctx.returnValue : returnValue;
     }
 
-    private static Object run(String key, Object host, Object[] args, String point, Object returnValue, boolean tail) {
+    private static HookContext run(String key, Object host, Object[] args, String point, Object returnValue, Object defaultValue) {
         if (host != null) {
             if (isInstanceOfNamed(host, "net.minecraft.server.MinecraftServer")) serverObject = host;
             else if (isInstanceOfNamed(host, "net.minecraft.client.Minecraft")) clientObject = host;
         }
         List<HookRegistry.Callback> list = HookRegistry.callbacks(key);
-        if (list == null || list.isEmpty()) return returnValue;
-        HookContext ctx = new HookContext(host, args == null ? new Object[0] : args, point, returnValue);
+        HookContext ctx = new HookContext(host, args == null ? new Object[0] : args, point, returnValue, defaultValue);
+        if (list == null || list.isEmpty()) return ctx;
         HookContext prev = CURRENT.get();
         CURRENT.set(ctx);
         try {
@@ -81,7 +97,7 @@ public final class ELoaderHookRuntime {
         } finally {
             if (prev == null) CURRENT.remove(); else CURRENT.set(prev);
         }
-        return ctx.returnValueSet ? ctx.returnValue : returnValue;
+        return ctx;
     }
 
     private static boolean isInstanceOfNamed(Object o, String className) {
@@ -103,12 +119,21 @@ public final class ELoaderHookRuntime {
     }
 
     public static String serverModName() {
+        return serverString("getServerModName");
+    }
+
+    public static String serverVersion() {
+        return serverString("getServerVersion");
+    }
+
+    private static String serverString(String methodName) {
         Object s = serverObject;
         if (s == null) return "";
         try {
-            return String.valueOf(s.getClass().getMethod("getServerModName").invoke(s));
+            Object v = s.getClass().getMethod(methodName).invoke(s);
+            return String.valueOf(v);
         } catch (Throwable t) {
-            ELoaderRuntime.log("取服务器模组名失败: " + t);
+            ELoaderRuntime.log("调用服务器方法 " + methodName + " 失败: " + t);
             return "";
         }
     }

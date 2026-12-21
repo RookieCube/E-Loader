@@ -94,6 +94,25 @@ public final class ELoader {
         return ELoaderHookRuntime.serverModName();
     }
 
+    public static String 取服务器版本() {
+        return ELoaderHookRuntime.serverVersion();
+    }
+
+    public static void 取消调用() {
+        ELoaderHookRuntime.currentContext().cancelled = true;
+    }
+
+    public static void 取消调用并返回(Object 值) {
+        ELoaderHookRuntime.HookContext ctx = ELoaderHookRuntime.currentContext();
+        ctx.cancelled = true;
+        ctx.returnValue = 值;
+        ctx.returnValueSet = true;
+    }
+
+    public static boolean 取钩子是否已取消() {
+        return ELoaderHookRuntime.currentContext().cancelled;
+    }
+
     // ---------- 钩子上下文里的取 / 置 ----------
 
     public static Object 取钩子宿主对象() {
