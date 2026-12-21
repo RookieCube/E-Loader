@@ -70,6 +70,7 @@ if ! ELOADER_DISPLAY="$DISPLAY_NAME" timeout 240 ./eloader.sh --run-dir "$RUN" -
 fi
 kill "$SENDER" 2>/dev/null || true
 check "正在启动模组 com.eloader.example.iris" "$RUN/run.log"
+check "已加载模组个数 = 2，sodium 是否存在 = 真" "$RUN/run.log"
 check "正在启动模组 com.eloader.example.sodium" "$RUN/run.log"
 check "性能模式 = 开（跳过界面背景渲染）" "$RUN/run.log"
 check "着色器效果 = 开；检测到 Sodium 简易移植：是" "$RUN/run.log"
@@ -77,4 +78,7 @@ check "着色器已绘制：" "$RUN/run.log"
 check "Stopping!" "$RUN/run.log"
 if grep -Fq "钩子回调炸了" "$RUN/run.log"; then echo "FAIL: 钩子回调抛了异常"; grep -n "钩子回调炸了" "$RUN/run.log" | head -3; exit 1; else echo "ok: 没有钩子回调异常"; fi
 [ -s "$RUN/iris-on.png" ] && echo "ok: 截图 iris-on.png" || { echo "FAIL: 缺截图 iris-on.png"; exit 1; }
+SN=$(grep -n "正在启动模组 com.eloader.example.sodium" "$RUN/run.log" | head -1 | cut -d: -f1 || true)
+IR=$(grep -n "正在启动模组 com.eloader.example.iris" "$RUN/run.log" | head -1 | cut -d: -f1 || true)
+if [ -n "${SN:-}" ] && [ -n "${IR:-}" ] && [ "$SN" -lt "$IR" ]; then echo "ok: 依赖顺序 sodium 先于 iris（$SN < $IR）"; else echo "FAIL: 加载顺序不对（sodium=$SN iris=$IR）"; exit 1; fi
 echo "Iris 简易移植冒烟测试通过"

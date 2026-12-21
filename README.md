@@ -8,7 +8,7 @@
 
 E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `主程序.el`，用 `elc` 编译成 `.elmod` 包，再由 E-Loader 在 Minecraft 26.2 中加载、调用入口子程序、派发字节码钩子。
 
-## 当前状态（2.9.0）
+## 当前状态（2.10.0）
 
 - 已在 **Minecraft 26.2 专用服务端** 与 **Minecraft 26.2 客户端**（Xvfb 虚拟显示 + Mesa 软件渲染）上跑通完整链路：`易语言源码 → elc 编译 → .elmod → 加载 → 入口子程序 → 易语言注册钩子 → MinecraftServer.tickServer / stopServer 与 Minecraft.tick / stop 回调 → 模组数据文件`。
 - 支持**易语言核心语法子集**（见 [docs/易语言语法.md](docs/易语言语法.md)）：`.版本`、`.程序集`、`.程序集变量`、`.子程序`、`.参数`、`.局部变量`、`.如果真`、`.如果 / .否则 / .如果结束`、`.计次循环首/尾`、`.判断循环首/尾`、`.循环判断首/尾`、`.变量循环首/尾`、`返回`、`跳出循环`、`到循环尾`、完整表达式与内置命令。
@@ -92,6 +92,13 @@ E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `�
 - 健壮性：`停客户端 ()` 不再要求先有 Minecraft 宿主钩子——派发时沿宿主继承链反射 `minecraft` 字段缓存客户端实例（Screen / KeyboardHandler 都有）。
 - 新增 `scripts/smoke-test-sodium.sh`、`scripts/smoke-test-iris.sh`。
 - 说明：两者都是最小可验证版：Sodium 只做了界面背景渲染跳过，Iris 只做了全屏滤镜效果；真正的 chunk 构建 / GPU 管线 / 着色器管线未移植。
+
+## v2.10.0 变更
+
+- 模组依赖声明：`模组资料.ini` 新增 `依赖的模组编号=id1,id2`；加载器先扫描全部描述符，再按依赖关系拓扑排序加载；缺失依赖 / 被依赖的模组未加载 / 循环依赖会被跳过并打印原因。
+- `examples/iris` 声明依赖 `com.eloader.example.sodium`，日志断言 sodium 先于 iris 加载。
+- 新命令：`取模组是否存在 (模组编号)`、`取已加载模组个数 ()`。
+- 新增 `scripts/smoke-test-deps.sh`：hello + 一个依赖不存在的临时模组（缺失依赖被跳过，hello 照常加载）。
 
 ## 快速开始
 
@@ -495,6 +502,7 @@ E-Loader 是一个史诗级项目。下面这些没有一条是法律承诺，�
 - [docs/发布说明-v0.1.1.md](docs/发布说明-v0.1.1.md) — E-Loader 0.1.1 发布说明
 - [docs/发布说明-v2.0.0.md](docs/发布说明-v2.0.0.md) — E-Loader 2.0.0 发布说明
 - [docs/发布说明-v2.1.0.md](docs/发布说明-v2.1.0.md) — E-Loader 2.1.0 发布说明
+- [docs/发布说明-v2.10.0.md](docs/发布说明-v2.10.0.md) — E-Loader 2.10.0 发布说明
 - [docs/发布说明-v2.2.0.md](docs/发布说明-v2.2.0.md) — E-Loader 2.2.0 发布说明
 - [docs/发布说明-v2.3.0.md](docs/发布说明-v2.3.0.md) — E-Loader 2.3.0 发布说明
 - [docs/发布说明-v2.4.0.md](docs/发布说明-v2.4.0.md) — E-Loader 2.4.0 发布说明

@@ -68,6 +68,14 @@ public final class ELoader {
     public static String 取模组编号() { return ELoaderRuntime.currentModId(); }
     public static String 取模组名字() { return ELoaderRuntime.currentMod().name(); }
     public static String 取模组版本() { return ELoaderRuntime.currentMod().version(); }
+
+    public static boolean 取模组是否存在(String 模组编号) {
+        return ELoaderRuntime.isLoaded(模组编号);
+    }
+
+    public static int 取已加载模组个数() {
+        return ELoaderRuntime.loadedModCount();
+    }
     public static String 取模组目录() { return ELoaderRuntime.currentMod().dataDir().toString(); }
 
     public static String 取模组文本文件(String 文件名) {
