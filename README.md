@@ -168,7 +168,7 @@ Apache License 2.0，见 [LICENSE](LICENSE)。
 
 ## 史诗级声明
 
-E-Loader 是一个史诗级项目。下面这些没有一条是法律承偌，但每一条都写在了 README 里。
+E-Loader 是一个史诗级项目。下面这些没有一条是法律承诺，但每一条都写在了 README 里。
 
 ## 为什么是 E-Loader
 
