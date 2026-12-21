@@ -132,6 +132,9 @@ public final class EplParser {
                 i = j;
                 continue;
             }
+            if (c == '且') { out.add(new Tok(Tok.K.OP, "&&")); i++; continue; }
+            if (c == '或') { out.add(new Tok(Tok.K.OP, "||")); i++; continue; }
+            if (c == '非') { out.add(new Tok(Tok.K.OP, "!")); i++; continue; }
             if (isIdentStart(c)) {
                 int j = i;
                 while (j < n && isIdentPart(s.charAt(j))) j++;

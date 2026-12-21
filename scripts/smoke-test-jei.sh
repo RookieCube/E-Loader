@@ -27,23 +27,42 @@ rm -rf "$RUN"
 mkdir -p "$RUN/elmods"
 ./elc.sh examples/jei -o "$RUN/elmods/jei.elmod" >/dev/null
 
+wait_log() {
+  for i in $(seq 1 160); do
+    if grep -Fq -- "$1" "$RUN/run.log" 2>/dev/null; then return 0; fi
+    sleep 0.5
+  done
+  echo "等待日志超时: $1" >&2
+  return 1
+}
+shot() {
+  ffmpeg -loglevel error -f x11grab -video_size 1280x720 -i "$DISPLAY_NAME" -frames:v 1 -y "$RUN/$1" >/dev/null 2>&1 || true
+}
+
 (
   sleep 12
   for i in $(seq 1 30); do
     WID=$(DISPLAY="$DISPLAY_NAME" xdotool search --onlyvisible --name "Minecraft" 2>/dev/null | head -1 || true)
     if [ -n "${WID:-}" ]; then
       DISPLAY="$DISPLAY_NAME" xdotool windowfocus "$WID" 2>/dev/null || true
-      DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers j 2>/dev/null || true
       break
     fi
     sleep 1
   done
-  for i in $(seq 1 80); do
-    if grep -Fq "查询面板已绘制" "$RUN/run.log" 2>/dev/null; then break; fi
-    sleep 0.5
-  done
   sleep 2
-  ffmpeg -loglevel error -f x11grab -video_size 1280x720 -i "$DISPLAY_NAME" -frames:v 1 -y "$RUN/jei-shot.png" >/dev/null 2>&1 || true
+  DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers j 2>/dev/null || true
+  wait_log "查询面板已绘制"
+  sleep 1.5
+  shot shot-page1.png
+  DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers Right 2>/dev/null || true
+  wait_log "翻到第 2 页"
+  sleep 1.5
+  shot shot-page2.png
+  DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers k 2>/dev/null || true
+  wait_log "选中物品"
+  sleep 1.5
+  shot shot-selected.png
+  DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers j 2>/dev/null || true
 ) &
 SENDER=$!
 
@@ -55,9 +74,12 @@ if ! ELOADER_DISPLAY="$DISPLAY_NAME" timeout 240 ./eloader.sh --run-dir "$RUN" -
 fi
 kill "$SENDER" 2>/dev/null || true
 check "正在启动模组 com.eloader.example.jei" "$RUN/run.log"
-check "查询面板已打开" "$RUN/run.log"
-check "查询面板已绘制：物品 3 项" "$RUN/run.log"
+check "查询面板已打开；物品 8 项，共 3 页" "$RUN/run.log"
+check "查询面板已绘制：物品 8 项" "$RUN/run.log"
+check "翻到第 2 页" "$RUN/run.log"
+check "选中物品：铁锭（配方：铁矿石烧制（示例配方））" "$RUN/run.log"
+check "查询面板已关闭，示例结束，停客户端" "$RUN/run.log"
 check "Stopping!" "$RUN/run.log"
 if grep -Fq "钩子回调炸了" "$RUN/run.log"; then echo "FAIL: 钩子回调抛了异常"; grep -n "钩子回调炸了" "$RUN/run.log" | head -3; exit 1; else echo "ok: 没有钩子回调异常"; fi
-ls -la "$RUN/jei-shot.png" 2>/dev/null
-echo "JEI 简易移植冒烟测试通过"
+for f in shot-page1.png shot-page2.png shot-selected.png; do [ -s "$RUN/$f" ] && echo "ok: 截图 $f" || { echo "FAIL: 缺截图 $f"; exit 1; }; done
+echo "JEI 简易移植冒烟测试通过（翻页 / 选中）"
