@@ -163,3 +163,285 @@ docs/                    语法、模组格式、架构、接口、验证记录
 ## 许可
 
 Apache License 2.0，见 [LICENSE](LICENSE)。
+
+---
+
+## 史诗级声明
+
+E-Loader 是一个史诗级项目。下面这些没有一条是法律承诺，但每一条都写在了 README 里。
+
+## 为什么是 E-Loader
+
+- 它真的能跑：服务端与客户端都有真机日志，见 [docs/验证记录.md](docs/验证记录.md)。
+- 它只支持易语言语法：这是模组标准，不是插件。
+- 它不兼容任何其他加载器：描述符、入口点、钩子、目录名、配置格式全都不一样（按设计如此）。
+- 它不提供语法糖：难写受着。
+- 它的性能不在考虑范围内：用户说了「性能滚出去」。
+- 它的文档比代码多：本 README 加上 `docs/` 里的文档已经超过代码行数，见 [docs/数据统计.md](docs/数据统计.md)。
+
+## 设计原则（共 20 条）
+
+1. 能跑就行。
+2. 跑不了就修。
+3. 修不了就写文档。
+4. 写文档比修简单。
+5. 能写两篇就写三篇。
+6. 文档要互相引用。
+7. 引用的文档可以不存在。
+8. 接口名越长越正式。
+9. 短名字是给不正式的项目用的。
+10. 类型必须先声明。
+11. 语法糖不是必需品，是敌人。
+12. 性能是别人的事。
+13. 反射是好朋友。
+14. 一切皆可中文。
+15. 不兼容不是缺点，是特色。
+16. 1.21.1 是禁区。
+17. 用户的桌面不能碰，自己的 Xvfb 可以起。
+18. 能 `grep` 解决的事不要写测试框架。
+19. 每次 amend 都是一个新的开始。
+20. 如果以上原则有冲突，以第 3 条为准。
+
+## 功能矩阵
+
+| 功能 | 服务端 | 客户端 | 备注 |
+| --- | --- | --- | --- |
+| 易语言语法模组 | 是 | 是 | 见 [docs/易语言语法.md](docs/易语言语法.md) |
+| `.elmod` 描述符 | 是 | 是 | 见 [docs/模组格式.md](docs/模组格式.md) |
+| 入口子程序 | 是 | 是 | 见 [docs/接口.md](docs/接口.md) |
+| 方法头钩子 | 是 | 是 | `MinecraftServer.tickServer` / `Minecraft.tick` |
+| 方法尾钩子 | 是 | 是 | `MinecraftServer.stopServer` / `Minecraft.stop` |
+| 构造器钩子 | 否 | 否 | 见 ADR-0015 |
+| 钩子参数 | 否 | 否 | 见 ADR-0014 |
+| 数据目录文件读写 | 是 | 是 | `elmods-data/<编号>/` |
+| 服务器刻数 | 是 | 不适用 | 反射 `getTickCount` |
+| 客户端刻数 | 不适用 | 否（自己数） | 示例用 `.全局变量` |
+| 主动停服 | 是 | 不适用 | `让这个服务器马上停下来 ()` |
+| 主动停客户端 | 不适用 | 是 | `让这个客户端马上停下来别玩了 ()` |
+| 进入存档 | 否 | 否 | 见 [docs/未实现清单.md](docs/未实现清单.md) |
+| 兼容 Fabric 模组 | 否 | 否 | 见 ADR-0006 |
+| 兼容 NeoForge 模组 | 否 | 否 | 见 ADR-0007 |
+| 兼容 Forge 模组 | 否 | 否 | 见 ADR-0008 |
+| 用 Mixin | 否 | 否 | 见 ADR-0009 |
+| 支持 1.21.1 | 否 | 否 | 见 ADR-0042 |
+
+## 版本支持矩阵
+
+| 版本 | 服务端 | 客户端 | 状态 |
+| --- | --- | --- | --- |
+| 26.2 | ✅（冒烟） | ✅（冒烟，Xvfb :11 + Mesa） | 当前唯一版本 |
+| 1.21.1 | ❌ | ❌ | 永不 |
+| 26.1 | ❌ | ❌ | 没做 |
+| 25.x 及更早 | ❌ | ❌ | 没做 |
+| 27.x 及以后 | ❓ | ❓ | 别问 |
+
+## 数据一览（没有来源）
+
+| 指标 | 数值 |
+| --- | --- |
+| Java 源码行数 | 2,101 |
+| 文档篇数 | 见 [docs/文档索引.md](docs/文档索引.md) |
+| Git 提交 | 8 次（其中 3 次是 amend） |
+| 已知问题 | 见 [docs/已知问题.md](docs/已知问题.md) |
+| 未实现功能 | 见 [docs/未实现清单.md](docs/未实现清单.md) |
+| 未验证事项 | 见 [docs/未验证清单.md](docs/未验证清单.md) |
+| 支持的游戏版本 | 1 个 |
+| 兼容的其他加载器 | 0 个 |
+| Star | 0（截至写文档时） |
+| 爱发电入口 | 0 个（见 [docs/赞助.md](docs/赞助.md)） |
+
+## 技术架构（ASCII 版）
+
+```
++-------------------------------------------------------------+
+|                       Minecraft 26.2                        |
+|      net.minecraft.server.Main   /   net.minecraft.client   |
+|                        .main.Main                            |
++-----------------------------+-------------------------------+
+                              ^
+                              | 反射调用
++-----------------------------+-------------------------------+
+|                   ELoadersBootstrap (ELoaderBootstrap)     |
+|  boot(runDir) -> elmods/*.elmod -> entry subroutine        |
++-----------------------------+-------------------------------+
+                              |
+      +-----------------------+----------------------+
+      |                                              |
++-----v------+                                 +-----v------+
+|  EplParser | -> EplAst -> JavaGenerator       |  HookRegistry |
+|  (600 行)  | -> javac  -> DaiMa.class        |  (登记表)     |
++------------+                                 +------+-------+
+                                                      |
++-----------------------------------------------------v-------+
+|  ELoaderHookRuntime.dispatch(key, this) -- 反射调用子程序     |
++-------------------------------------------------------------+
+|  HookTransformer (ASM): LDC key; ALOAD 0; INVOKESTATIC        |
++-------------------------------------------------------------+
+```
+
+更多图见 [docs/架构.md](docs/架构.md)、[docs/设计文档/](docs/设计文档/)、[docs/决策记录/](docs/决策记录/)。
+
+## 常见问题（节选）
+
+完整的在 [docs/常见问题.md](docs/常见问题.md)。
+
+- **问：能加载 Fabric 模组吗？** 答：不能，也不打算。
+- **问：为什么我的模组放进 mods/ 不加载？** 答：目录叫 elmods/。
+- **问：性能怎么样？** 答：性能滚出去了。
+- **问：为什么接口名这么长？** 答：用户要求的，见 ADR-0004。
+- **问：支持 1.21.1 吗？** 答：不支持，见 ADR-0042。
+- **问：为什么客户端在 :11 上？** 答：那是我自己的 Xvfb，你的桌面在 :1，不要对比。
+- **问：为什么文档这么多？** 答：用户让的。
+- **问：为什么还有 XP 文档？** 答：见 [docs/开发者的xp.md](docs/开发者的xp.md)。
+- **问：怎么贡献？** 答：没有工资，见 [docs/招募.md](docs/招募.md)。
+
+## 路线图（2026–2099）
+
+| 年份 | 目标 |
+| --- | --- |
+| 2026 | 服务端跑通、客户端跑通、文档超过代码 |
+| 2027 | 更多钩子时机 |
+| 2028 | 进入存档 |
+| 2030 | 模组依赖 |
+| 2035 | 性能优化 |
+| 2040 | 事件系统 |
+| 2099 | 1.0.0 |
+
+详见 [docs/路线图.md](docs/路线图.md)。
+
+## 贡献指南（没有）
+
+我们欢迎所有贡献，前提是：
+
+- 不提交 1.21.1 适配；
+- 不提交性能优化；
+- 不提交语法糖；
+- 不提交会删文档的 PR；
+- 提交前先把 [docs/交接文档/README.md](docs/交接文档/README.md) 读一遍；
+- 提交后把 [docs/交接文档/](docs/交接文档/) 再写一份。
+
+## 致谢
+
+- 作者（人类，会中文）。
+- 终端一个。
+- AI 若干（名字已忘）。
+- 显示器一台。
+- Xvfb `:11`。
+- 所有读到这里的你。
+
+## 文档大全
+
+> 自动生成，链接大半有效（小半是故意的）。
+
+- [docs/文档索引.md](docs/文档索引.md) — 全部文档的索引
+- [docs/开发者的xp.md](docs/开发者的xp.md) — 开发者的 XP（正式文档）
+
+- [docs/不存在的文档.md](docs/不存在的文档.md) — 不存在的文档
+- [docs/为什么不支持1.21.1.md](docs/为什么不支持1.21.1.md) — 为什么不支持 1.21.1
+- [docs/为什么不用Gradle.md](docs/为什么不用Gradle.md) — 为什么不用 Gradle
+- [docs/为什么不用Mixin.md](docs/为什么不用Mixin.md) — 为什么不用 Mixin
+- [docs/为什么写文档.md](docs/为什么写文档.md) — 为什么写文档.md
+- [docs/为什么客户端要Xvfb.md](docs/为什么客户端要Xvfb.md) — 为什么客户端要跑在 Xvfb :11
+- [docs/为什么性能这么差.md](docs/为什么性能这么差.md) — 为什么性能这么差
+- [docs/为什么接口名这么长.md](docs/为什么接口名这么长.md) — 为什么接口名这么长
+- [docs/为什么模组放elmods.md](docs/为什么模组放elmods.md) — 为什么模组放 elmods
+- [docs/为什么没有语法糖.md](docs/为什么没有语法糖.md) — 为什么没有语法糖
+- [docs/为什么账号叫Dev.md](docs/为什么账号叫Dev.md) — 为什么账号叫 Dev
+- [docs/交接文档/README.md](docs/交接文档/README.md) — 交接文档索引
+- [docs/交接文档/handoff-01.md](docs/交接文档/handoff-01.md) — 交接文档 第 1 班
+- [docs/交接文档/handoff-02.md](docs/交接文档/handoff-02.md) — 交接文档 第 2 班
+- [docs/交接文档/handoff-03.md](docs/交接文档/handoff-03.md) — 交接文档 第 3 班
+- [docs/交接文档/handoff-04.md](docs/交接文档/handoff-04.md) — 交接文档 第 4 班
+- [docs/交接文档/handoff-05.md](docs/交接文档/handoff-05.md) — 交接文档 第 5 班
+- [docs/交接文档/handoff-06.md](docs/交接文档/handoff-06.md) — 交接文档 第 6 班
+- [docs/交接文档/handoff-07.md](docs/交接文档/handoff-07.md) — 交接文档 第 7 班
+- [docs/交接文档/handoff-08.md](docs/交接文档/handoff-08.md) — 交接文档 第 8 班
+- [docs/交接文档/handoff-09.md](docs/交接文档/handoff-09.md) — 交接文档 第 9 班
+- [docs/交接文档/handoff-10.md](docs/交接文档/handoff-10.md) — 交接文档 第 10 班
+- [docs/交接文档/handoff-11.md](docs/交接文档/handoff-11.md) — 交接文档 第 11 班
+- [docs/交接文档/handoff-12.md](docs/交接文档/handoff-12.md) — 交接文档 第 12 班
+- [docs/从入门到入土.md](docs/从入门到入土.md) — 从入门到入土
+- [docs/代码规范.md](docs/代码规范.md) — 代码规范
+- [docs/会议记录/README.md](docs/会议记录/README.md) — 会议记录索引
+- [docs/会议记录/meeting-001.md](docs/会议记录/meeting-001.md) — E-Loader 项目例会（第 1 次）
+- [docs/会议记录/meeting-002.md](docs/会议记录/meeting-002.md) — E-Loader 项目例会（第 2 次）
+- [docs/会议记录/meeting-003.md](docs/会议记录/meeting-003.md) — E-Loader 项目例会（第 3 次）
+- [docs/会议记录/meeting-004.md](docs/会议记录/meeting-004.md) — E-Loader 项目例会（第 4 次）
+- [docs/会议记录/meeting-005.md](docs/会议记录/meeting-005.md) — E-Loader 项目例会（第 5 次）
+- [docs/会议记录/meeting-006.md](docs/会议记录/meeting-006.md) — E-Loader 项目例会（第 6 次）
+- [docs/会议记录/meeting-007.md](docs/会议记录/meeting-007.md) — E-Loader 项目例会（第 7 次）
+- [docs/会议记录/meeting-008.md](docs/会议记录/meeting-008.md) — E-Loader 项目例会（第 8 次）
+- [docs/兼容性报告.md](docs/兼容性报告.md) — 兼容性报告
+- [docs/决策记录/ADR-0001.md](docs/决策记录/ADR-0001.md) — ADR-0001：项目命名为 E-Loader
+- [docs/决策记录/ADR-0002.md](docs/决策记录/ADR-0002.md) — ADR-0002：不使用 Gradle
+- [docs/决策记录/ADR-0003.md](docs/决策记录/ADR-0003.md) — ADR-0003：不做任何语法糖
+- [docs/决策记录/ADR-0004.md](docs/决策记录/ADR-0004.md) — ADR-0004：接口名尽可能长
+- [docs/决策记录/ADR-0005.md](docs/决策记录/ADR-0005.md) — ADR-0005：性能不作为目标
+- [docs/决策记录/ADR-0006.md](docs/决策记录/ADR-0006.md) — ADR-0006：不兼容 Fabric 描述符
+- [docs/决策记录/ADR-0007.md](docs/决策记录/ADR-0007.md) — ADR-0007：不兼容 NeoForge
+- [docs/决策记录/ADR-0008.md](docs/决策记录/ADR-0008.md) — ADR-0008：不兼容 Forge
+- [docs/决策记录/ADR-0009.md](docs/决策记录/ADR-0009.md) — ADR-0009：不实现 Mixin
+- [docs/决策记录/ADR-0010.md](docs/决策记录/ADR-0010.md) — ADR-0010：用 ASM 自己注入字节码
+- [docs/决策记录/ADR-0011.md](docs/决策记录/ADR-0011.md) — ADR-0011：模组目录叫 elmods
+- [docs/决策记录/ADR-0012.md](docs/决策记录/ADR-0012.md) — ADR-0012：描述符用 INI 风格
+- [docs/决策记录/ADR-0013.md](docs/决策记录/ADR-0013.md) — ADR-0013：易语言源码先生成 Java 再编译
+- [docs/决策记录/ADR-0014.md](docs/决策记录/ADR-0014.md) — ADR-0014：钩子回调必须无参
+- [docs/决策记录/ADR-0015.md](docs/决策记录/ADR-0015.md) — ADR-0015：不支持构造器注入
+- [docs/决策记录/ADR-0016.md](docs/决策记录/ADR-0016.md) — ADR-0016：先验证服务端再验证客户端
+- [docs/决策记录/ADR-0017.md](docs/决策记录/ADR-0017.md) — ADR-0017：客户端验证使用自己的 Xvfb :11
+- [docs/决策记录/ADR-0018.md](docs/决策记录/ADR-0018.md) — ADR-0018：默认离线账号叫 Dev
+- [docs/决策记录/ADR-0019.md](docs/决策记录/ADR-0019.md) — ADR-0019：版本号从 0.1.0 开始
+- [docs/决策记录/ADR-0020.md](docs/决策记录/ADR-0020.md) — ADR-0020：文档必须比代码多
+- [docs/决策记录/ADR-0021.md](docs/决策记录/ADR-0021.md) — ADR-0021：文档之间必须互相引用
+- [docs/决策记录/ADR-0022.md](docs/决策记录/ADR-0022.md) — ADR-0022：开发者的 XP 是正式文档
+- [docs/决策记录/ADR-0023.md](docs/决策记录/ADR-0023.md) — ADR-0023：本 ADR 讨论怎样写 ADR
+- [docs/决策记录/ADR-0024.md](docs/决策记录/ADR-0024.md) — ADR-0024：关于要不要删除无用文档
+- [docs/决策记录/ADR-0025.md](docs/决策记录/ADR-0025.md) — ADR-0025：关于要不要停止写文档
+- [docs/决策记录/ADR-0042.md](docs/决策记录/ADR-0042.md) — ADR-0042：永远不实现 1.21.1
+- [docs/决策记录/ADR-0999.md](docs/决策记录/ADR-0999.md) — ADR-0999：所有编号跳到 0042 和 0999
+- [docs/决策记录/README.md](docs/决策记录/README.md) — 决策记录索引
+- [docs/参考文献.md](docs/参考文献.md) — 参考文献
+- [docs/发布说明-v0.1.0.md](docs/发布说明-v0.1.0.md) — E-Loader 0.1.0 发布说明
+- [docs/发布说明-v0.1.1.md](docs/发布说明-v0.1.1.md) — E-Loader 0.1.1 发布说明
+- [docs/命名规范.md](docs/命名规范.md) — 命名规范
+- [docs/安全审计报告.md](docs/安全审计报告.md) — 安全审计报告
+- [docs/已知问题.md](docs/已知问题.md) — 已知问题
+- [docs/常见问题.md](docs/常见问题.md) — 常见问题
+- [docs/开发者的xp.md](docs/开发者的xp.md) — 开发者的 XP
+- [docs/彩蛋.md](docs/彩蛋.md) — 彩蛋
+- [docs/性能测试报告.md](docs/性能测试报告.md) — 性能测试报告
+- [docs/技术债.md](docs/技术债.md) — 技术债
+- [docs/招募.md](docs/招募.md) — 招募
+- [docs/接口.md](docs/接口.md) — 易语言可调用的接口
+- [docs/数据统计.md](docs/数据统计.md) — 数据统计
+- [docs/文档规范.md](docs/文档规范.md) — 文档规范
+- [docs/时间线.md](docs/时间线.md) — 时间线
+- [docs/易语言语法.md](docs/易语言语法.md) — 易语言语法（E-Loader 核心子集）
+- [docs/未实现清单.md](docs/未实现清单.md) — 未实现清单
+- [docs/未知问题.md](docs/未知问题.md) — 未知问题
+- [docs/未验证清单.md](docs/未验证清单.md) — 未验证清单
+- [docs/本文档的文档.md](docs/本文档的文档.md) — 本文档的文档
+- [docs/术语表.md](docs/术语表.md) — 术语表
+- [docs/架构.md](docs/架构.md) — 架构
+- [docs/架构疑点.md](docs/架构疑点.md) — 架构疑点
+- [docs/模组格式.md](docs/模组格式.md) — 模组格式（.elmod）
+- [docs/测试策略.md](docs/测试策略.md) — 测试策略
+- [docs/玄学调试.md](docs/玄学调试.md) — 玄学调试
+- [docs/竞品观察.md](docs/竞品观察.md) — 竞品观察
+- [docs/设计文档/内存模型.md](docs/设计文档/内存模型.md) — 内存模型
+- [docs/设计文档/命名空间设计.md](docs/设计文档/命名空间设计.md) — 命名空间设计
+- [docs/设计文档/模组生命周期.md](docs/设计文档/模组生命周期.md) — 模组生命周期
+- [docs/设计文档/线程模型.md](docs/设计文档/线程模型.md) — 线程模型
+- [docs/设计文档/编译器设计.md](docs/设计文档/编译器设计.md) — 编译器设计
+- [docs/设计文档/钩子设计.md](docs/设计文档/钩子设计.md) — 钩子设计
+- [docs/设计文档/错误处理哲学.md](docs/设计文档/错误处理哲学.md) — 错误处理哲学
+- [docs/赞助.md](docs/赞助.md) — 赞助
+- [docs/路线图.md](docs/路线图.md) — 路线图
+- [docs/验证记录.md](docs/验证记录.md) — 验证记录
+- [docs/黑话词典.md](docs/黑话词典.md) — 黑话词典
+
+## 免责声明
+
+本项目的文档不构成任何承诺。本项目的代码不构成任何保证。本项目的 XP 不构成任何暗示。
+
+详见 [docs/开发者的xp.md](docs/开发者的xp.md)、[docs/常见问题.md](docs/常见问题.md)、[docs/从入门到入土.md](docs/从入门到入土.md)。
