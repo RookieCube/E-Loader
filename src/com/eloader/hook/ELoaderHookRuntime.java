@@ -126,6 +126,36 @@ public final class ELoaderHookRuntime {
         return serverString("getServerVersion");
     }
 
+    public static int currentKeyCode() {
+        HookContext ctx = CURRENT.get();
+        if (ctx == null) return -1;
+        for (Object a : ctx.args) {
+            if (a != null && a.getClass().getName().equals("net.minecraft.client.input.KeyEvent")) {
+                try {
+                    Object k = a.getClass().getMethod("key").invoke(a);
+                    if (k instanceof Number n) return n.intValue();
+                } catch (Throwable t) {
+                    ELoaderRuntime.log("取按键键码失败: " + t);
+                    return -1;
+                }
+            }
+        }
+        return -1;
+    }
+
+    public static int currentKeyAction() {
+        HookContext ctx = CURRENT.get();
+        if (ctx == null) return 0;
+        for (int i = 0; i < ctx.args.length; i++) {
+            Object a = ctx.args[i];
+            if (a != null && a.getClass().getName().equals("net.minecraft.client.input.KeyEvent")) {
+                if (i > 0 && ctx.args[i - 1] instanceof Number n) return n.intValue();
+                return 0;
+            }
+        }
+        return 0;
+    }
+
     private static String serverString(String methodName) {
         Object s = serverObject;
         if (s == null) return "";

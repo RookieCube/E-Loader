@@ -135,6 +135,35 @@ public final class ELoader {
         挂("net.minecraft.client.gui.screens.Screen", "extractRenderStateWithTooltipAndSubtitles", "head", 子程序名);
     }
 
+    public static void 登记按键事件(String 子程序名) {
+        挂("net.minecraft.client.KeyboardHandler", "keyPress", "head", 子程序名);
+    }
+
+    public static void 登记界面打开事件(String 子程序名) {
+        挂("net.minecraft.client.gui.screens.Screen", "init", "head", 子程序名);
+    }
+
+    public static Object 调用无参方法(Object 对象, String 方法名) {
+        if (对象 == null) throw new IllegalArgumentException("对象是空的，没法调用方法: " + 方法名);
+        try {
+            java.lang.reflect.Method m;
+            try { m = 对象.getClass().getMethod(方法名); }
+            catch (NoSuchMethodException e) { m = 对象.getClass().getDeclaredMethod(方法名); }
+            m.setAccessible(true);
+            return m.invoke(对象);
+        } catch (Throwable t) {
+            throw new RuntimeException("调用无参方法失败: " + 方法名 + " -> " + t, t);
+        }
+    }
+
+    public static int 取当前按键键码() {
+        return ELoaderHookRuntime.currentKeyCode();
+    }
+
+    public static int 取当前按键动作() {
+        return ELoaderHookRuntime.currentKeyAction();
+    }
+
     public static String 取模组资源文本(String 路径) {
         try {
             ELoaderRuntime.ModInstance m = ELoaderRuntime.currentMod();
