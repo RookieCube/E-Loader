@@ -1,5 +1,9 @@
 # E-Loader
 
+<p align="center">
+  <img src="assets/eloader-icon.svg" alt="E-Loader 图标" width="480">
+</p>
+
 > 面向 Minecraft 26.2 的易语言语法模组加载器。
 
 E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `主程序.el`，用 `elc` 编译成 `.elmod` 包，再由 E-Loader 在 Minecraft 26.2 中加载、调用入口子程序、派发字节码钩子。

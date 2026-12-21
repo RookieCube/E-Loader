@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6a11cb"/>
+      <stop offset="35%" stop-color="#2575fc"/>
+      <stop offset="70%" stop-color="#00c6ff"/>
+      <stop offset="100%" stop-color="#ff00cc"/>
+    </linearGradient>
+    <linearGradient id="txtGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fff700"/>
+      <stop offset="50%" stop-color="#ff9d00"/>
+      <stop offset="100%" stop-color="#ff00ea"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="hardShadow" x="-20%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="4" dy="4" stdDeviation="0" flood-color="#000000"/>
+    </filter>
+  </defs>
+  <rect x="3" y="3" width="474" height="254" rx="42" fill="url(#bgGrad)"/>
+  <rect x="11" y="11" width="458" height="238" rx="34" fill="none" stroke="#00ffe1" stroke-width="3" stroke-dasharray="9 6"/>
+  <circle cx="440" cy="38" r="26" fill="#ffea00" opacity="0.85"/>
+  <text x="424" y="47" font-size="24" fill="#ff00aa">✨</text>
+  <text x="18" y="52" font-size="28" fill="#fff700">✦</text>
+  <text x="300" y="238" font-size="20" fill="#00ffcc">✦</text>
+  <g transform="translate(34,104) rotate(-14)">
+    <polygon points="0,26 32,4 64,26 32,48" fill="#7CFC00" stroke="#000000" stroke-width="4"/>
+    <polygon points="0,26 32,48 32,86 0,64" fill="#2e7d32" stroke="#000000" stroke-width="4"/>
+    <polygon points="64,26 32,48 32,86 64,64" fill="#1b5e20" stroke="#000000" stroke-width="4"/>
+    <text x="20" y="62" font-size="26" fill="#ffffff" font-weight="bold" transform="rotate(6 20 62)">易</text>
+  </g>
+  <text x="112" y="96" font-family="Comic Sans MS, Papyrus, 微软雅黑, sans-serif" font-size="70" font-weight="900" fill="#ff00ff" opacity="0.55" transform="translate(5,5)">E-LOADER</text>
+  <text x="112" y="96" font-family="Comic Sans MS, Papyrus, 微软雅黑, sans-serif" font-size="70" font-weight="900" fill="url(#txtGrad)" stroke="#ffffff" stroke-width="2" filter="url(#glow)">E-LOADER</text>
+  <text x="116" y="128" font-family="微软雅黑, sans-serif" font-size="19" fill="#00ffcc" font-weight="bold" filter="url(#hardShadow)">易语言语法模组加载器 · 史诗级（真的）</text>
+  <text x="116" y="154" font-size="14" fill="#ffffff">🚀 26.2  🧩 .elmod  ⚡ 钩子  🍬 无糖  🐢 性能滚出去</text>
+  <rect x="112" y="168" width="232" height="26" rx="13" fill="#ff0055"/>
+  <text x="122" y="186" font-size="13" fill="#ffffff" font-weight="bold" font-family="Comic Sans MS, sans-serif">✔ 真的能跑 · ✔ 不兼容一切 · ✔ 0 个用户</text>
+  <text x="118" y="222" font-size="15" fill="#ffea00" transform="rotate(-3 118 222)">不支持 1.21.1 · 文档 104 篇 · Star 0</text>
+  <g transform="translate(408,196) rotate(12)">
+    <circle cx="0" cy="0" r="26" fill="#ffea00" stroke="#ff00aa" stroke-width="5"/>
+    <circle cx="0" cy="0" r="19" fill="none" stroke="#00e5ff" stroke-width="2"/>
+    <text x="-15" y="7" font-size="19" fill="#000000" font-weight="bold" font-family="Impact, sans-serif">v2</text>
+  </g>
+  <text x="392" y="118" font-size="40" fill="#ffffff" opacity="0.9" transform="rotate(14 392 118)" filter="url(#hardShadow)">E!</text>
+  <line x1="24" y1="246" x2="460" y2="246" stroke="#ff00aa" stroke-width="2" stroke-dasharray="2 8"/>
+  <text x="236" y="255" font-size="9" fill="#ffffff" opacity="0.8">★ AI GENERATED ICON ★ 100% HAND CRAFTED ★</text>
+</svg>
