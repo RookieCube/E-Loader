@@ -8,7 +8,7 @@
 
 E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `主程序.el`，用 `elc` 编译成 `.elmod` 包，再由 E-Loader 在 Minecraft 26.2 中加载、调用入口子程序、派发字节码钩子。
 
-## 当前状态（2.8.0）
+## 当前状态（2.9.0）
 
 - 已在 **Minecraft 26.2 专用服务端** 与 **Minecraft 26.2 客户端**（Xvfb 虚拟显示 + Mesa 软件渲染）上跑通完整链路：`易语言源码 → elc 编译 → .elmod → 加载 → 入口子程序 → 易语言注册钩子 → MinecraftServer.tickServer / stopServer 与 Minecraft.tick / stop 回调 → 模组数据文件`。
 - 支持**易语言核心语法子集**（见 [docs/易语言语法.md](docs/易语言语法.md)）：`.版本`、`.程序集`、`.程序集变量`、`.子程序`、`.参数`、`.局部变量`、`.如果真`、`.如果 / .否则 / .如果结束`、`.计次循环首/尾`、`.判断循环首/尾`、`.循环判断首/尾`、`.变量循环首/尾`、`返回`、`跳出循环`、`到循环尾`、完整表达式与内置命令。
@@ -84,6 +84,14 @@ E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `�
 - 截图：[第 2 页](docs/jei-第2页-截图.png)、[选中铁锭](docs/jei-选中物品-截图.png)。
 - 修复：中文逻辑运算符 `且` / `或` / `非` 的词法 bug（此前无法使用）；`examples/langtest` 增加三条断言并纳入 `smoke-test.sh`。
 - 未做（M3c）：搜索、配方分类、物品图标、真实物品注册表、鼠标点击选择。
+
+## v2.9.0 变更
+
+- Sodium 简易移植（M4）：`examples/sodium`。F8 切换性能模式（头钩子 `取消调用` 跳过 `TitleScreen/Screen#extractBackground`、`Screen#extractBlurredBackground`、`Screen#extractPanorama`），F9 退出测试。截图：[性能模式关](docs/sodium-性能模式-关.png) → [性能模式开](docs/sodium-性能模式-开.png)。
+- Iris 简易移植（M5）：`examples/iris`。F7 切换着色器效果（全屏蓝紫滤镜 + 扫描线，渲染事件 tail + nextStratum + fill），检测同目录 Sodium 简易移植的注册表标记。截图：[着色器开](docs/iris-着色器-开.png)。
+- 健壮性：`停客户端 ()` 不再要求先有 Minecraft 宿主钩子——派发时沿宿主继承链反射 `minecraft` 字段缓存客户端实例（Screen / KeyboardHandler 都有）。
+- 新增 `scripts/smoke-test-sodium.sh`、`scripts/smoke-test-iris.sh`。
+- 说明：两者都是最小可验证版：Sodium 只做了界面背景渲染跳过，Iris 只做了全屏滤镜效果；真正的 chunk 构建 / GPU 管线 / 着色器管线未移植。
 
 ## 快速开始
 
@@ -212,8 +220,14 @@ src/com/eloader/         源码
   epl/runtime/           易语言运行时库
   hook/                  钩子注册表与派发器
 examples/hello/          示例模组：入口 + 两个钩子 + 数据文件
-examples/langtest/       示例模组：循环、分支、参数、返回值、全局变量
+examples/langtest/       示例模组：循环、分支、参数、返回值、全局变量、数组、逻辑运算
 examples/clienthello/    示例模组：客户端 Minecraft.tick / stop 钩子，300 刻后自停
+examples/hooktest/       钩子上下文：宿主 / 参数 / 返回值 / 取消调用
+examples/eventtest/      事件与资源：生命周期、界面渲染、模组资源文本
+examples/keytest/        键鼠事件、按键绑定、注册表
+examples/jei/            JEI 简易移植：物品清单、翻页、选中高亮
+examples/sodium/         Sodium 简易移植：F8 性能模式跳过界面背景
+examples/iris/           Iris 简易移植：F7 着色器效果（滤镜 + 扫描线）
 docs/                    语法、模组格式、架构、接口、验证记录
 ```
 
@@ -488,6 +502,7 @@ E-Loader 是一个史诗级项目。下面这些没有一条是法律承诺，�
 - [docs/发布说明-v2.6.0.md](docs/发布说明-v2.6.0.md) — E-Loader 2.6.0 发布说明
 - [docs/发布说明-v2.7.0.md](docs/发布说明-v2.7.0.md) — E-Loader 2.7.0 发布说明
 - [docs/发布说明-v2.8.0.md](docs/发布说明-v2.8.0.md) — E-Loader 2.8.0 发布说明
+- [docs/发布说明-v2.9.0.md](docs/发布说明-v2.9.0.md) — E-Loader 2.9.0 发布说明
 - [docs/命名规范.md](docs/命名规范.md) — 命名规范
 - [docs/安全审计报告.md](docs/安全审计报告.md) — 安全审计报告
 - [docs/已知问题.md](docs/已知问题.md) — 已知问题

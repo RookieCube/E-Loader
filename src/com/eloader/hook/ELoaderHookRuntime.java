@@ -63,6 +63,7 @@ public final class ELoaderHookRuntime {
         if (host != null) {
             if (isInstanceOfNamed(host, "net.minecraft.server.MinecraftServer")) serverObject = host;
             else if (isInstanceOfNamed(host, "net.minecraft.client.Minecraft")) clientObject = host;
+            else if (clientObject == null) captureClientFromHost(host);
         }
         List<HookRegistry.Callback> list = HookRegistry.callbacks(key);
         List<Runnable> internals = HookRegistry.internalActions(key);
@@ -140,6 +141,24 @@ public final class ELoaderHookRuntime {
             }
         }
         return 0;
+    }
+
+    private static void captureClientFromHost(Object host) {
+        for (Class<?> c = host.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField("minecraft");
+                if (f.getType().getName().equals("net.minecraft.client.Minecraft")) {
+                    f.setAccessible(true);
+                    Object v = f.get(host);
+                    if (v != null) clientObject = v;
+                    return;
+                }
+            } catch (NoSuchFieldException e) {
+                // 继续往上找
+            } catch (Throwable t) {
+                return;
+            }
+        }
     }
 
     private static boolean isInstanceOfNamed(Object o, String className) {
