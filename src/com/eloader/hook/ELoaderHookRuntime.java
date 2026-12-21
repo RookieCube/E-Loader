@@ -10,44 +10,78 @@ public final class ELoaderHookRuntime {
     private static volatile Object serverObject;
     private static volatile Object clientObject;
     private static final ConcurrentHashMap<String, Method> METHOD_CACHE = new ConcurrentHashMap<>();
+    private static final ThreadLocal<HookContext> CURRENT = new ThreadLocal<>();
 
     private ELoaderHookRuntime() {}
 
-    public static void dispatch(String key) {
-        dispatch(key, null);
+    public static final class HookContext {
+        public final Object host;
+        public final Object[] args;
+        public final String point;
+        public Object returnValue;
+        public boolean returnValueSet;
+
+        HookContext(Object host, Object[] args, String point, Object returnValue) {
+            this.host = host;
+            this.args = args;
+            this.point = point;
+            this.returnValue = returnValue;
+        }
     }
 
-    public static void dispatch(String key, Object host) {
+    public static HookContext currentContext() {
+        HookContext ctx = CURRENT.get();
+        if (ctx == null) throw new IllegalStateException("当前不在任何钩子回调的上下文里");
+        return ctx;
+    }
+
+    public static void dispatchHead(String key, Object host, Object[] args) {
+        run(key, host, args, "head", null, false);
+    }
+
+    public static Object dispatchTail(String key, Object host, Object[] args, Object returnValue) {
+        return run(key, host, args, "tail", returnValue, true);
+    }
+
+    private static Object run(String key, Object host, Object[] args, String point, Object returnValue, boolean tail) {
         if (host != null) {
             if (isInstanceOfNamed(host, "net.minecraft.server.MinecraftServer")) serverObject = host;
             else if (isInstanceOfNamed(host, "net.minecraft.client.Minecraft")) clientObject = host;
         }
         List<HookRegistry.Callback> list = HookRegistry.callbacks(key);
-        if (list == null || list.isEmpty()) return;
-        for (HookRegistry.Callback cb : list) {
-            try {
-                String cacheKey = cb.modId() + "#" + cb.subroutineName();
-                Method m = METHOD_CACHE.get(cacheKey);
-                if (m == null) {
-                    ClassLoader cl = ELoaderRuntime.classLoaderOf(cb.modId());
-                    Class<?> cls = Class.forName(cb.modClassName(), false, cl);
-                    m = cls.getDeclaredMethod(cb.subroutineName());
-                    m.setAccessible(true);
-                    METHOD_CACHE.put(cacheKey, m);
-                }
-                final Method fm = m;
-                ELoaderRuntime.runWithContext(cb.modId(), () -> {
-                    try {
-                        fm.invoke(null);
-                    } catch (Throwable t) {
-                        ELoaderRuntime.log("钩子回调炸了: " + cb.modId() + "/" + cb.subroutineName() + " -> " + t);
-                        t.printStackTrace(System.out);
+        if (list == null || list.isEmpty()) return returnValue;
+        HookContext ctx = new HookContext(host, args == null ? new Object[0] : args, point, returnValue);
+        HookContext prev = CURRENT.get();
+        CURRENT.set(ctx);
+        try {
+            for (HookRegistry.Callback cb : list) {
+                try {
+                    String cacheKey = cb.modId() + "#" + cb.subroutineName();
+                    Method m = METHOD_CACHE.get(cacheKey);
+                    if (m == null) {
+                        ClassLoader cl = ELoaderRuntime.classLoaderOf(cb.modId());
+                        Class<?> cls = Class.forName(cb.modClassName(), false, cl);
+                        m = cls.getDeclaredMethod(cb.subroutineName());
+                        m.setAccessible(true);
+                        METHOD_CACHE.put(cacheKey, m);
                     }
-                });
-            } catch (Throwable t) {
-                ELoaderRuntime.log("调用钩子回调失败: " + cb.modId() + "/" + cb.subroutineName() + " -> " + t);
+                    final Method fm = m;
+                    ELoaderRuntime.runWithContext(cb.modId(), () -> {
+                        try {
+                            fm.invoke(null);
+                        } catch (Throwable t) {
+                            ELoaderRuntime.log("钩子回调炸了: " + cb.modId() + "/" + cb.subroutineName() + " -> " + t);
+                            t.printStackTrace(System.out);
+                        }
+                    });
+                } catch (Throwable t) {
+                    ELoaderRuntime.log("调用钩子回调失败: " + cb.modId() + "/" + cb.subroutineName() + " -> " + t);
+                }
             }
+        } finally {
+            if (prev == null) CURRENT.remove(); else CURRENT.set(prev);
         }
+        return ctx.returnValueSet ? ctx.returnValue : returnValue;
     }
 
     private static boolean isInstanceOfNamed(Object o, String className) {
@@ -65,6 +99,17 @@ public final class ELoaderHookRuntime {
         } catch (Throwable t) {
             ELoaderRuntime.log("拿游戏刻数失败: " + t);
             return -1;
+        }
+    }
+
+    public static String serverModName() {
+        Object s = serverObject;
+        if (s == null) return "";
+        try {
+            return String.valueOf(s.getClass().getMethod("getServerModName").invoke(s));
+        } catch (Throwable t) {
+            ELoaderRuntime.log("取服务器模组名失败: " + t);
+            return "";
         }
     }
 

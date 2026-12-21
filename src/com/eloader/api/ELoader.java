@@ -90,6 +90,46 @@ public final class ELoader {
         return ELoaderHookRuntime.isClientRunning();
     }
 
+    public static String 取服务器模组名() {
+        return ELoaderHookRuntime.serverModName();
+    }
+
+    // ---------- 钩子上下文里的取 / 置 ----------
+
+    public static Object 取钩子宿主对象() {
+        return ELoaderHookRuntime.currentContext().host;
+    }
+
+    public static int 取钩子参数个数() {
+        return ELoaderHookRuntime.currentContext().args.length;
+    }
+
+    public static Object 取钩子参数(int 序号) {
+        ELoaderHookRuntime.HookContext ctx = ELoaderHookRuntime.currentContext();
+        if (序号 < 1 || 序号 > ctx.args.length) throw new IllegalArgumentException("错误(10009): 钩子参数下标超出范围: " + 序号);
+        return ctx.args[序号 - 1];
+    }
+
+    public static void 置钩子参数(int 序号, Object 值) {
+        ELoaderHookRuntime.HookContext ctx = ELoaderHookRuntime.currentContext();
+        if (序号 < 1 || 序号 > ctx.args.length) throw new IllegalArgumentException("错误(10009): 钩子参数下标超出范围: " + 序号);
+        ctx.args[序号 - 1] = 值;
+    }
+
+    public static Object 取钩子返回值() {
+        return ELoaderHookRuntime.currentContext().returnValue;
+    }
+
+    public static void 置钩子返回值(Object 值) {
+        ELoaderHookRuntime.HookContext ctx = ELoaderHookRuntime.currentContext();
+        ctx.returnValue = 值;
+        ctx.returnValueSet = true;
+    }
+
+    public static String 取钩子位置() {
+        return ELoaderHookRuntime.currentContext().point;
+    }
+
     // ---------- 停 ----------
 
     public static void 停服务器() {
