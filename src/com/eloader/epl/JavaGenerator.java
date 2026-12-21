@@ -35,7 +35,7 @@ public final class JavaGenerator {
     }
 
     private static final class Scope {
-        final Map<String, EplType> vars = new LinkedHashMap<>();
+        final Map<String, EplAst.VarDecl> vars = new LinkedHashMap<>();
         final EplAst.Subroutine sub;
         int loopDepth = 0;
         Scope(EplAst.Subroutine sub) { this.sub = sub; }
@@ -67,7 +67,8 @@ public final class JavaGenerator {
         out.append("public final class ").append(cls).append(" {\n");
         out.append("    private ").append(cls).append("() {}\n\n");
         for (EplAst.VarDecl g : globals.values()) {
-            out.append("    public static ").append(jtype(g.type)).append(" ").append(g.name).append(";\n");
+            if (g.array) out.append("    public static java.util.ArrayList<Object> ").append(g.name).append(" = new java.util.ArrayList<>();\n");
+            else out.append("    public static ").append(jtype(g.type)).append(" ").append(g.name).append(";\n");
         }
         if (!globals.isEmpty()) out.append("\n");
         for (EplAst.Subroutine s : subs.values()) emitSubroutine(s);
@@ -77,23 +78,25 @@ public final class JavaGenerator {
 
     private void emitSubroutine(EplAst.Subroutine sub) {
         Scope sc = new Scope(sub);
-        for (EplAst.VarDecl g : globals.values()) sc.vars.put(g.name, g.type);
+        for (EplAst.VarDecl g : globals.values()) sc.vars.put(g.name, g);
         for (EplAst.VarDecl p : sub.params) {
             if (sc.vars.containsKey(p.name)) throw new GenError(p.line, "变量重名: " + p.name);
-            sc.vars.put(p.name, p.type);
+            sc.vars.put(p.name, p);
         }
         for (EplAst.VarDecl l : sub.locals) {
             if (sc.vars.containsKey(l.name)) throw new GenError(l.line, "变量重名: " + l.name);
-            sc.vars.put(l.name, l.type);
+            sc.vars.put(l.name, l);
         }
         out.append("    public static ").append(jtype(sub.returnType)).append(" ").append(sub.name).append("(");
         for (int i = 0; i < sub.params.size(); i++) {
             if (i > 0) out.append(", ");
-            out.append(jtype(sub.params.get(i).type)).append(" ").append(sub.params.get(i).name);
+            EplAst.VarDecl p = sub.params.get(i);
+            out.append(p.array ? "java.util.ArrayList<Object>" : jtype(p.type)).append(" ").append(p.name);
         }
         out.append(") {\n");
         for (EplAst.VarDecl l : sub.locals) {
-            out.append("        ").append(jtype(l.type)).append(" ").append(l.name).append(" = ").append(defaultValue(l.type)).append(";\n");
+            if (l.array) out.append("        java.util.ArrayList<Object> ").append(l.name).append(" = new java.util.ArrayList<>();\n");
+            else out.append("        ").append(jtype(l.type)).append(" ").append(l.name).append(" = ").append(defaultValue(l.type)).append(";\n");
         }
         for (EplAst.Stmt s : sub.body) genStmt(s, sc, "        ");
         if (sub.returnType != EplType.VOID && !endsWithReturn(sub.body)) {
@@ -113,14 +116,27 @@ public final class JavaGenerator {
     private void genStmt(EplAst.Stmt s, Scope sc, String indent) {
         if (s instanceof EplAst.Assign a) {
             Typed v = genExpr(a.value, sc);
-            EplType target = sc.vars.get(a.name);
-            if (target == null) throw new GenError(a.line, "错误(10005): 找不到指定的变量名称“" + a.name + "”。");
+            EplAst.VarDecl targetDecl = sc.vars.get(a.name);
+            if (targetDecl == null) throw new GenError(a.line, "错误(10005): 找不到指定的变量名称“" + a.name + "”。");
+            if (targetDecl.array) throw new GenError(a.line, "数组变量“" + a.name + "”不能直接赋值，请用 变量 [下标] ＝ 值。");
+            EplType target = targetDecl.type;
             String code;
             if (v.type == target) code = v.code;
             else if (target == EplType.ANY) code = v.code;
             else if (target.isNumeric() && v.type.isNumeric()) code = coerceNum(v.code, v.type, target);
             else throw new GenError(a.line, "错误(10004): 不能将“" + v.type.eplName + "”数据转换到“" + target.eplName + "”数据。");
             out.append(indent).append(a.name).append(" = ").append(code).append(";\n");
+            return;
+        }
+        if (s instanceof EplAst.AssignIndex ai) {
+            EplAst.VarDecl decl = sc.vars.get(ai.name);
+            if (decl == null) throw new GenError(ai.line, "错误(10005): 找不到指定的变量名称“" + ai.name + "”。");
+            if (!decl.array) throw new GenError(ai.line, "“" + ai.name + "”不是数组，不能用下标赋值。");
+            Typed idx = genExpr(ai.index, sc);
+            if (!idx.type.isNumeric()) throw new GenError(ai.line, "数组下标必须是整数。");
+            Typed v = genExpr(ai.value, sc);
+            String code = coerceArrayValue(v, decl.type, ai.line);
+            out.append(indent).append("EplRuntime.置数组成员(").append(decl.name).append(", ").append(coerceNum(idx.code, idx.type, EplType.INT)).append(", ").append(code).append(");\n");
             return;
         }
         if (s instanceof EplAst.ExprStmt es) {
@@ -159,9 +175,10 @@ public final class JavaGenerator {
             return;
         }
         if (s instanceof EplAst.CountLoop c) {
-            EplType vt = sc.vars.get(c.var);
-            if (vt == null) throw new GenError(c.line, "循环变量没有声明过: " + c.var);
-            if (vt != EplType.INT && vt != EplType.LONG) throw new GenError(c.line, "循环变量必须是整数型或长整数型: " + c.var);
+            EplAst.VarDecl vd = sc.vars.get(c.var);
+            if (vd == null) throw new GenError(c.line, "循环变量没有声明过: " + c.var);
+            if (vd.array || (vd.type != EplType.INT && vd.type != EplType.LONG)) throw new GenError(c.line, "循环变量必须是整数型或长整数型: " + c.var);
+            EplType vt = vd.type;
             Typed cnt = genExpr(c.count, sc);
             if (!cnt.type.isNumeric()) throw new GenError(c.line, "循环次数必须是数字");
             String lim = "__epl_lim" + (++tempCounter);
@@ -176,9 +193,10 @@ public final class JavaGenerator {
             return;
         }
         if (s instanceof EplAst.VarLoop v) {
-            EplType vt = sc.vars.get(v.var);
-            if (vt == null) throw new GenError(v.line, "循环变量没有声明过: " + v.var);
-            if (vt != EplType.INT && vt != EplType.LONG) throw new GenError(v.line, "循环变量必须是整数型或长整数型: " + v.var);
+            EplAst.VarDecl vd = sc.vars.get(v.var);
+            if (vd == null) throw new GenError(v.line, "循环变量没有声明过: " + v.var);
+            if (vd.array || (vd.type != EplType.INT && vd.type != EplType.LONG)) throw new GenError(v.line, "循环变量必须是整数型或长整数型: " + v.var);
+            EplType vt = vd.type;
             Typed st = genExpr(v.start, sc);
             Typed en = genExpr(v.end, sc);
             Typed sp = genExpr(v.step, sc);
@@ -248,13 +266,32 @@ public final class JavaGenerator {
             }
         }
         if (e instanceof EplAst.VarRef v) {
-            EplType t = sc.vars.get(v.name);
-            if (t == null) {
+            EplAst.VarDecl d = sc.vars.get(v.name);
+            if (d == null) {
                 Typed c = constants.get(v.name);
                 if (c != null) return c;
                 throw new GenError(v.line, "错误(10005): 找不到指定的变量名称“" + v.name + "”。");
             }
-            return new Typed(v.name, t);
+            if (d.array) throw new GenError(v.line, "数组变量“" + v.name + "”不能直接当值使用，请写 变量 [下标] 或传数组参数。");
+            return new Typed(v.name, d.type);
+        }
+        if (e instanceof EplAst.Index ix) {
+            EplAst.VarDecl d = sc.vars.get(ix.name);
+            if (d == null) throw new GenError(ix.line, "错误(10005): 找不到指定的变量名称“" + ix.name + "”。");
+            if (!d.array) throw new GenError(ix.line, "“" + ix.name + "”不是数组。");
+            Typed idx = genExpr(ix.index, sc);
+            if (!idx.type.isNumeric()) throw new GenError(ix.line, "数组下标必须是整数。");
+            String call = "EplRuntime.取数组成员(" + d.name + ", " + coerceNum(idx.code, idx.type, EplType.INT) + ")";
+            String code;
+            switch (d.type) {
+                case INT: code = "((Integer) " + call + ")"; break;
+                case LONG: code = "((Long) " + call + ")"; break;
+                case DOUBLE: code = "((Double) " + call + ")"; break;
+                case BOOL: code = "((Boolean) " + call + ")"; break;
+                case TEXT: code = "((String) " + call + ")"; break;
+                default: code = call;
+            }
+            return new Typed(code, d.type);
         }
         if (e instanceof EplAst.Unary u) {
             Typed t = genExpr(u.operand, sc);
@@ -319,6 +356,8 @@ public final class JavaGenerator {
     }
 
     private Typed genCall(EplAst.Call c, Scope sc) {
+        Typed arrayBuiltin = genArrayBuiltin(c, sc);
+        if (arrayBuiltin != null) return arrayBuiltin;
         Builtins.Def def = Builtins.get(c.name);
         if (def != null) {
             if (c.args.size() > def.params.length) throw new GenError(c.line, "错误(10008): 调用命令“" + c.name + "”时传递的参数太多。");
@@ -346,7 +385,20 @@ public final class JavaGenerator {
             EplAst.Expr e = i < c.args.size() ? c.args.get(i) : null;
             EplAst.VarDecl p = sub.params.get(i);
             String code;
-            if (e == null) {
+            if (p.array) {
+                if (e == null) {
+                    if (!p.optional) throw new GenError(c.line, "错误(10008): 调用子程序“" + c.name + "”时缺少必填参数“" + p.name + "”。");
+                    code = "null";
+                } else if (e instanceof EplAst.VarRef vr) {
+                    EplAst.VarDecl ad = sc.vars.get(vr.name);
+                    if (ad == null) throw new GenError(c.line, "错误(10005): 找不到指定的变量名称“" + vr.name + "”。");
+                    if (!ad.array) throw new GenError(c.line, "“" + vr.name + "”不是数组。");
+                    if (ad.type != p.type && p.type != EplType.ANY) throw new GenError(c.line, "错误(10004): 数组元素类型不匹配。");
+                    code = ad.name;
+                } else {
+                    throw new GenError(c.line, "数组参数只能直接传数组变量。");
+                }
+            } else if (e == null) {
                 if (!p.optional) throw new GenError(c.line, "错误(10008): 调用子程序“" + c.name + "”时缺少必填参数“" + p.name + "”。");
                 code = defaultValue(p.type);
             } else {
@@ -357,6 +409,42 @@ public final class JavaGenerator {
             sb.append(code);
         }
         return new Typed(c.name + "(" + sb + ")", sub.returnType);
+    }
+
+    private Typed genArrayBuiltin(EplAst.Call c, Scope sc) {
+        if (c.name.equals("取数组成员数")) {
+            if (c.args.size() != 1) throw new GenError(c.line, "取数组成员数 需要 1 个数组参数。");
+            EplAst.VarDecl d = arrayArg(c.args.get(0), sc, c.line);
+            return new Typed(d.name + ".size()", EplType.INT);
+        }
+        if (c.name.equals("清除数组")) {
+            if (c.args.size() != 1) throw new GenError(c.line, "清除数组 需要 1 个数组参数。");
+            EplAst.VarDecl d = arrayArg(c.args.get(0), sc, c.line);
+            return new Typed(d.name + ".clear()", EplType.VOID);
+        }
+        if (c.name.equals("加入成员")) {
+            if (c.args.size() != 2) throw new GenError(c.line, "加入成员 需要 2 个参数：数组, 值。");
+            EplAst.VarDecl d = arrayArg(c.args.get(0), sc, c.line);
+            EplAst.Expr ve = c.args.get(1);
+            if (ve == null) throw new GenError(c.line, "加入成员 的第 2 个参数不能为空。");
+            Typed v = genExpr(ve, sc);
+            return new Typed(d.name + ".add(" + coerceArrayValue(v, d.type, c.line) + ")", EplType.VOID);
+        }
+        return null;
+    }
+
+    private EplAst.VarDecl arrayArg(EplAst.Expr e, Scope sc, int line) {
+        if (!(e instanceof EplAst.VarRef vr)) throw new GenError(line, "这里需要一个数组变量。");
+        EplAst.VarDecl d = sc.vars.get(vr.name);
+        if (d == null) throw new GenError(line, "错误(10005): 找不到指定的变量名称“" + vr.name + "”。");
+        if (!d.array) throw new GenError(line, "“" + vr.name + "”不是数组。");
+        return d;
+    }
+
+    private static String coerceArrayValue(Typed v, EplType elem, int line) {
+        if (elem == EplType.ANY || v.type == elem) return v.code;
+        if (elem.isNumeric() && v.type.isNumeric()) return coerceNum(v.code, v.type, elem);
+        throw new GenError(line, "错误(10004): 不能把“" + v.type.eplName + "”放进“" + elem.eplName + "”数组。");
     }
 
     private static Typed constValue(EplAst.ConstDecl c) {

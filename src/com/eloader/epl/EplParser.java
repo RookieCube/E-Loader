@@ -159,7 +159,7 @@ public final class EplParser {
                     continue;
                 }
             }
-            if ("+-*/%(),=<>!".indexOf(c) >= 0) {
+            if ("+-*/%(),=<>![]".indexOf(c) >= 0) {
                 out.add(new Tok(Tok.K.OP, String.valueOf(c)));
                 i++;
                 continue;
@@ -294,6 +294,11 @@ public final class EplParser {
                     }
                     return new EplAst.Call(s, args, line);
                 }
+                if (acceptOp("[")) {
+                    EplAst.Expr index = parseExpression();
+                    expectOp("]");
+                    return new EplAst.Index(s, index, line);
+                }
                 return new EplAst.VarRef(s, line);
             }
             throw err("表达式里出现了不该出现的东西: " + t.s);
@@ -340,6 +345,16 @@ public final class EplParser {
             EplAst.Expr value = ep.parseExpression();
             if (!ep.eof()) throw ep.err("赋值语句后面多了东西");
             append(cur, stack, new EplAst.Assign(t0.s, value, lineNo));
+            return;
+        }
+        if (toks.size() >= 4 && t0.k == Tok.K.IDENT && toks.get(1).k == Tok.K.OP && toks.get(1).s.equals("[")) {
+            ExprParser ep = new ExprParser(toks, 2, lineNo);
+            EplAst.Expr index = ep.parseExpression();
+            ep.expectOp("]");
+            ep.expectOp("=");
+            EplAst.Expr value = ep.parseExpression();
+            if (!ep.eof()) throw ep.err("赋值语句后面多了东西");
+            append(cur, stack, new EplAst.AssignIndex(t0.s, index, value, lineNo));
             return;
         }
         ExprParser ep = new ExprParser(toks, 0, lineNo);
@@ -599,13 +614,15 @@ public final class EplParser {
         EplType type = EplType.fromName(typeName);
         if (type == null || type == EplType.VOID) throw new ParseError(line, "错误(10001): 指定数据类型名称未找到: " + typeName);
         boolean optional = false;
+        boolean array = false;
         if (parts.length >= 3) {
             String slot3 = parts[2].trim();
             if (kind.equals("PARAM")) {
                 for (String attr : slot3.split("\\s+")) {
                     if (attr.isEmpty()) continue;
                     if (attr.equals("可空")) optional = true;
-                    else if (attr.equals("参考") || attr.equals("数组")) throw new ParseError(line, "错误(10033): 暂不支持“" + attr + "”参数: " + name);
+                    else if (attr.equals("数组")) array = true;
+                    else if (attr.equals("参考")) throw new ParseError(line, "错误(10033): 暂不支持“" + attr + "”参数: " + name);
                     else throw new ParseError(line, "不认识的参数属性: " + attr);
                 }
             } else if (kind.equals("LOCAL")) {
@@ -618,9 +635,12 @@ public final class EplParser {
         }
         if (parts.length >= 4 && !kind.equals("PARAM")) {
             String dim = unquoteSlot(parts[3]);
-            if (!dim.isEmpty()) throw new ParseError(line, "错误(10033): 暂不支持数组变量: " + name);
+            if (!dim.isEmpty()) {
+                if (!dim.matches("\\d+")) throw new ParseError(line, "数组维数必须是数字: " + dim);
+                array = true;
+            }
         }
-        return new EplAst.VarDecl(name, type, optional, line);
+        return new EplAst.VarDecl(name, type, optional, array, line);
     }
 
     private static String unquoteSlot(String s) {

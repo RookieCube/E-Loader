@@ -17,12 +17,16 @@ public final class EplAst {
         public final String name;
         public final EplType type;
         public final boolean optional;
+        public final boolean array;
         public final int line;
         public VarDecl(String name, EplType type, int line) {
-            this(name, type, false, line);
+            this(name, type, false, false, line);
         }
         public VarDecl(String name, EplType type, boolean optional, int line) {
-            this.name = name; this.type = type; this.optional = optional; this.line = line;
+            this(name, type, optional, false, line);
+        }
+        public VarDecl(String name, EplType type, boolean optional, boolean array, int line) {
+            this.name = name; this.type = type; this.optional = optional; this.array = array; this.line = line;
         }
     }
 
@@ -59,6 +63,14 @@ public final class EplAst {
     public static final class ExprStmt implements Stmt {
         public final Expr expr; public final int line;
         public ExprStmt(Expr expr, int line) { this.expr = expr; this.line = line; }
+        public int line() { return line; }
+    }
+
+    public static final class AssignIndex implements Stmt {
+        public final String name; public final Expr index; public final Expr value; public final int line;
+        public AssignIndex(String name, Expr index, Expr value, int line) {
+            this.name = name; this.index = index; this.value = value; this.line = line;
+        }
         public int line() { return line; }
     }
 
@@ -136,6 +148,12 @@ public final class EplAst {
     public static final class VarRef implements Expr {
         public final String name; public final int line;
         public VarRef(String name, int line) { this.name = name; this.line = line; }
+        public int line() { return line; }
+    }
+
+    public static final class Index implements Expr {
+        public final String name; public final Expr index; public final int line;
+        public Index(String name, Expr index, int line) { this.name = name; this.index = index; this.line = line; }
         public int line() { return line; }
     }
 
