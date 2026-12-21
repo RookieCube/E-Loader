@@ -102,6 +102,10 @@ public final class EplRuntime {
         return System.currentTimeMillis();
     }
 
+    public static String 字符(int 代码) {
+        return String.valueOf((char) 代码);
+    }
+
     public static Object 取数组成员(java.util.List<Object> 数组, int 下标) {
         if (数组 == null) throw new RuntimeException("错误(10009): 数组还没有初始化。");
         if (下标 < 1 || 下标 > 数组.size()) throw new RuntimeException("错误(10009): 数组下标超出范围: " + 下标 + "（当前长度 " + 数组.size() + "）。");

@@ -8,7 +8,7 @@
 
 E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `主程序.el`，用 `elc` 编译成 `.elmod` 包，再由 E-Loader 在 Minecraft 26.2 中加载、调用入口子程序、派发字节码钩子。
 
-## 当前状态（2.10.0）
+## 当前状态（2.11.0）
 
 - 已在 **Minecraft 26.2 专用服务端** 与 **Minecraft 26.2 客户端**（Xvfb 虚拟显示 + Mesa 软件渲染）上跑通完整链路：`易语言源码 → elc 编译 → .elmod → 加载 → 入口子程序 → 易语言注册钩子 → MinecraftServer.tickServer / stopServer 与 Minecraft.tick / stop 回调 → 模组数据文件`。
 - 支持**易语言核心语法子集**（见 [docs/易语言语法.md](docs/易语言语法.md)）：`.版本`、`.程序集`、`.程序集变量`、`.子程序`、`.参数`、`.局部变量`、`.如果真`、`.如果 / .否则 / .如果结束`、`.计次循环首/尾`、`.判断循环首/尾`、`.循环判断首/尾`、`.变量循环首/尾`、`返回`、`跳出循环`、`到循环尾`、完整表达式与内置命令。
@@ -99,6 +99,12 @@ E-Loader 把**易语言语法**作为自己的模组标准：模组源码是 `�
 - `examples/iris` 声明依赖 `com.eloader.example.sodium`，日志断言 sodium 先于 iris 加载。
 - 新命令：`取模组是否存在 (模组编号)`、`取已加载模组个数 ()`。
 - 新增 `scripts/smoke-test-deps.sh`：hello + 一个依赖不存在的临时模组（缺失依赖被跳过，hello 照常加载）。
+
+## v2.11.0 变更
+
+- JEI 简易移植（M3c）新增搜索：`登记字符输入事件`（`KeyboardHandler#charTyped` head）、`取当前字符代码 ()`、核心命令 `字符 (代码)`。
+- 按中文名或拼音过滤（8 个物品带拼音索引），Backspace 删除，翻页 / 选中基于过滤后的列表；标题显示页码与搜索词。截图：[搜索 tie](docs/jei-搜索-tie-截图.png)。
+- 示例细节：可打印的绑定键（J / K）会先触发 keyPress 再触发 charTyped，用「刚按过功能键」标志吞掉对应字符。
 
 ## 快速开始
 
@@ -503,6 +509,7 @@ E-Loader 是一个史诗级项目。下面这些没有一条是法律承诺，�
 - [docs/发布说明-v2.0.0.md](docs/发布说明-v2.0.0.md) — E-Loader 2.0.0 发布说明
 - [docs/发布说明-v2.1.0.md](docs/发布说明-v2.1.0.md) — E-Loader 2.1.0 发布说明
 - [docs/发布说明-v2.10.0.md](docs/发布说明-v2.10.0.md) — E-Loader 2.10.0 发布说明
+- [docs/发布说明-v2.11.0.md](docs/发布说明-v2.11.0.md) — E-Loader 2.11.0 发布说明
 - [docs/发布说明-v2.2.0.md](docs/发布说明-v2.2.0.md) — E-Loader 2.2.0 发布说明
 - [docs/发布说明-v2.3.0.md](docs/发布说明-v2.3.0.md) — E-Loader 2.3.0 发布说明
 - [docs/发布说明-v2.4.0.md](docs/发布说明-v2.4.0.md) — E-Loader 2.4.0 发布说明

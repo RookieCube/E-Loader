@@ -113,6 +113,23 @@ public final class ELoaderHookRuntime {
         return ctx;
     }
 
+    public static int currentCharCode() {
+        HookContext ctx = CURRENT.get();
+        if (ctx == null) return -1;
+        for (Object a : ctx.args) {
+            if (a != null && a.getClass().getName().equals("net.minecraft.client.input.CharacterEvent")) {
+                try {
+                    Object c = a.getClass().getMethod("codepoint").invoke(a);
+                    if (c instanceof Number n) return n.intValue();
+                } catch (Throwable t) {
+                    ELoaderRuntime.log("取字符代码失败: " + t);
+                    return -1;
+                }
+            }
+        }
+        return -1;
+    }
+
     public static int currentMouseButton() {
         HookContext ctx = CURRENT.get();
         if (ctx == null) return -1;

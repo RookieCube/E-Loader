@@ -62,6 +62,14 @@ shot() {
   wait_log "选中物品"
   sleep 1.5
   shot shot-selected.png
+  DISPLAY="$DISPLAY_NAME" xdotool type --clearmodifiers --delay 80 "tie" 2>/dev/null || true
+  wait_log "搜索词 = tie，匹配 1 项"
+  sleep 1.5
+  shot shot-search-tie.png
+  DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers BackSpace BackSpace BackSpace 2>/dev/null || true
+  wait_log "搜索词 = （空），匹配 8 项"
+  sleep 1.2
+  shot shot-search-empty.png
   DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers j 2>/dev/null || true
 ) &
 SENDER=$!
@@ -78,8 +86,10 @@ check "查询面板已打开；物品 8 项，共 3 页" "$RUN/run.log"
 check "查询面板已绘制：物品 8 项" "$RUN/run.log"
 check "翻到第 2 页" "$RUN/run.log"
 check "选中物品：铁锭（配方：铁矿石烧制（示例配方））" "$RUN/run.log"
+check "搜索词 = tie，匹配 1 项" "$RUN/run.log"
+check "搜索词 = （空），匹配 8 项" "$RUN/run.log"
 check "查询面板已关闭，示例结束，停客户端" "$RUN/run.log"
 check "Stopping!" "$RUN/run.log"
 if grep -Fq "钩子回调炸了" "$RUN/run.log"; then echo "FAIL: 钩子回调抛了异常"; grep -n "钩子回调炸了" "$RUN/run.log" | head -3; exit 1; else echo "ok: 没有钩子回调异常"; fi
-for f in shot-page1.png shot-page2.png shot-selected.png; do [ -s "$RUN/$f" ] && echo "ok: 截图 $f" || { echo "FAIL: 缺截图 $f"; exit 1; }; done
-echo "JEI 简易移植冒烟测试通过（翻页 / 选中）"
+for f in shot-page1.png shot-page2.png shot-selected.png shot-search-tie.png shot-search-empty.png; do [ -s "$RUN/$f" ] && echo "ok: 截图 $f" || { echo "FAIL: 缺截图 $f"; exit 1; }; done
+echo "JEI 简易移植冒烟测试通过（翻页 / 选中 / 搜索）"

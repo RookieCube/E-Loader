@@ -281,6 +281,14 @@ public final class ELoader {
         return ELoaderHookRuntime.currentKeyAction();
     }
 
+    public static void 登记字符输入事件(String 子程序名) {
+        挂("net.minecraft.client.KeyboardHandler", "charTyped", "head", 子程序名);
+    }
+
+    public static int 取当前字符代码() {
+        return ELoaderHookRuntime.currentCharCode();
+    }
+
     public static String 取模组资源文本(String 路径) {
         try {
             ELoaderRuntime.ModInstance m = ELoaderRuntime.currentMod();
