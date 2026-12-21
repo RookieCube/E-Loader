@@ -9,15 +9,29 @@ public final class EplAst {
     public static final class Program {
         public String assemblyName = "";
         public final List<VarDecl> globals = new ArrayList<>();
+        public final List<ConstDecl> constants = new ArrayList<>();
         public final List<Subroutine> subroutines = new ArrayList<>();
     }
 
     public static final class VarDecl {
         public final String name;
         public final EplType type;
+        public final boolean optional;
         public final int line;
         public VarDecl(String name, EplType type, int line) {
-            this.name = name; this.type = type; this.line = line;
+            this(name, type, false, line);
+        }
+        public VarDecl(String name, EplType type, boolean optional, int line) {
+            this.name = name; this.type = type; this.optional = optional; this.line = line;
+        }
+    }
+
+    public static final class ConstDecl {
+        public final String name;
+        public final String rawValue;
+        public final int line;
+        public ConstDecl(String name, String rawValue, int line) {
+            this.name = name; this.rawValue = rawValue; this.line = line;
         }
     }
 

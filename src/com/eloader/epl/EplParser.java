@@ -280,13 +280,17 @@ public final class EplParser {
                 if (s.startsWith("#")) return new EplAst.ConstRef(s, line);
                 if (acceptOp("(")) {
                     List<EplAst.Expr> args = new ArrayList<>();
-                    if (!acceptOp(")")) {
-                        while (true) {
-                            args.add(parseExpression());
-                            if (acceptOp(",")) continue;
-                            expectOp(")");
-                            break;
+                    if (acceptOp(")")) return new EplAst.Call(s, args, line);
+                    while (true) {
+                        if (isOp(",")) { args.add(null); pos++; continue; }
+                        if (isOp(")")) { args.add(null); pos++; break; }
+                        args.add(parseExpression());
+                        if (acceptOp(",")) {
+                            if (isOp(")")) { args.add(null); pos++; break; }
+                            continue;
                         }
+                        expectOp(")");
+                        break;
                     }
                     return new EplAst.Call(s, args, line);
                 }
@@ -385,14 +389,33 @@ public final class EplParser {
             case "版本":
                 if (!arg.equals("2")) throw new ParseError(lineNo, ".版本 只支持 2");
                 return cur;
-            case "程序集":
-                program.assemblyName = arg;
+            case "支持库": {
+                String lib = arg.trim();
+                if (lib.isEmpty()) throw new ParseError(lineNo, ".支持库 后面要跟支持库名字");
+                if (!lib.equals("核心支持库") && !lib.equals("ELoader")) {
+                    throw new ParseError(lineNo, "错误(10003): 找不到指定的支持库“" + lib + "”。");
+                }
                 return cur;
-            case "全局变量": {
-                if (cur != null) throw new ParseError(lineNo, ".全局变量 只能写在所有 .子程序 前面");
-                EplAst.VarDecl v = parseVarDecl(arg, lineNo);
+            }
+            case "程序集": {
+                String[] parts = splitTopLevel(arg, lineNo);
+                program.assemblyName = parts.length > 0 ? parts[0].trim() : "";
+                return cur;
+            }
+            case "全局变量":
+            case "程序集变量": {
+                if (cur != null) throw new ParseError(lineNo, "." + name + " 只能写在所有 .子程序 前面");
+                EplAst.VarDecl v = parseVarDecl(arg, lineNo, name.equals("全局变量") ? "GLOBAL" : "ASSEMBLY");
                 checkDuplicate(program.globals, v, lineNo);
                 program.globals.add(v);
+                return cur;
+            }
+            case "常量": {
+                EplAst.ConstDecl c = parseConst(arg, lineNo);
+                for (EplAst.ConstDecl old : program.constants) {
+                    if (old.name.equals(c.name)) throw new ParseError(lineNo, "常量重名: " + c.name);
+                }
+                program.constants.add(c);
                 return cur;
             }
             case "子程序": {
@@ -405,7 +428,10 @@ public final class EplParser {
                     ret = EplType.fromName(parts[1]);
                     if (ret == null || ret == EplType.VOID || ret == EplType.ANY) throw new ParseError(lineNo, "不认识的返回类型: " + parts[1].trim());
                 }
-                if (parts.length > 2) throw new ParseError(lineNo, ".子程序 的写法是 .子程序 名字, 返回类型");
+                if (parts.length >= 3) {
+                    String pub = parts[2].trim();
+                    if (!pub.isEmpty() && !pub.equals("公开")) throw new ParseError(lineNo, ".子程序 的第 3 个字段只能是空或 公开");
+                }
                 requireIdentifier(subName, lineNo, "子程序的名字");
                 if (Builtins.contains(subName)) throw new ParseError(lineNo, "子程序名字不能和内置命令重名: " + subName);
                 if (!subNames.add(subName)) throw new ParseError(lineNo, "子程序重名: " + subName);
@@ -416,7 +442,7 @@ public final class EplParser {
             case "参数": {
                 if (cur == null) throw new ParseError(lineNo, ".参数 只能写在 .子程序 里面");
                 if (!stack.isEmpty() || !cur.body.isEmpty()) throw new ParseError(lineNo, ".参数 只能写在子程序开头");
-                EplAst.VarDecl v = parseVarDecl(arg, lineNo);
+                EplAst.VarDecl v = parseVarDecl(arg, lineNo, "PARAM");
                 checkDuplicate(cur.params, v, lineNo);
                 cur.params.add(v);
                 return cur;
@@ -424,7 +450,7 @@ public final class EplParser {
             case "局部变量": {
                 if (cur == null) throw new ParseError(lineNo, ".局部变量 只能写在 .子程序 里面");
                 if (!stack.isEmpty() || !cur.body.isEmpty()) throw new ParseError(lineNo, ".局部变量 只能写在子程序开头");
-                EplAst.VarDecl v = parseVarDecl(arg, lineNo);
+                EplAst.VarDecl v = parseVarDecl(arg, lineNo, "LOCAL");
                 checkDuplicate(cur.locals, v, lineNo);
                 cur.locals.add(v);
                 return cur;
@@ -563,15 +589,59 @@ public final class EplParser {
         return parts.toArray(new String[0]);
     }
 
-    private static EplAst.VarDecl parseVarDecl(String arg, int line) {
+    private static EplAst.VarDecl parseVarDecl(String arg, int line, String kind) {
         String[] parts = splitTopLevel(arg, line);
-        if (parts.length != 2) throw new ParseError(line, "变量声明的写法是 名字, 类型");
+        if (parts.length < 2) throw new ParseError(line, "变量声明的写法是 名字, 类型");
         String name = parts[0].trim();
         String typeName = parts[1].trim();
         requireIdentifier(name, line, "变量名");
+        if (typeName.isEmpty()) throw new ParseError(line, "错误(10001): 指定数据类型名称未找到。");
         EplType type = EplType.fromName(typeName);
-        if (type == null || type == EplType.VOID) throw new ParseError(line, "不认识的类型: " + typeName);
-        return new EplAst.VarDecl(name, type, line);
+        if (type == null || type == EplType.VOID) throw new ParseError(line, "错误(10001): 指定数据类型名称未找到: " + typeName);
+        boolean optional = false;
+        if (parts.length >= 3) {
+            String slot3 = parts[2].trim();
+            if (kind.equals("PARAM")) {
+                for (String attr : slot3.split("\\s+")) {
+                    if (attr.isEmpty()) continue;
+                    if (attr.equals("可空")) optional = true;
+                    else if (attr.equals("参考") || attr.equals("数组")) throw new ParseError(line, "错误(10033): 暂不支持“" + attr + "”参数: " + name);
+                    else throw new ParseError(line, "不认识的参数属性: " + attr);
+                }
+            } else if (kind.equals("LOCAL")) {
+                if (!slot3.isEmpty()) throw new ParseError(line, "错误(10033): 暂不支持静态局部变量: " + name);
+            } else if (kind.equals("ASSEMBLY")) {
+                if (!slot3.isEmpty()) throw new ParseError(line, ".程序集变量 的第 3 个字段必须留空: " + name);
+            } else if (kind.equals("GLOBAL")) {
+                if (!slot3.isEmpty() && !slot3.equals("公开")) throw new ParseError(line, ".全局变量 的第 3 个字段只能是空或 公开: " + name);
+            }
+        }
+        if (parts.length >= 4 && !kind.equals("PARAM")) {
+            String dim = unquoteSlot(parts[3]);
+            if (!dim.isEmpty()) throw new ParseError(line, "错误(10033): 暂不支持数组变量: " + name);
+        }
+        return new EplAst.VarDecl(name, type, optional, line);
+    }
+
+    private static String unquoteSlot(String s) {
+        String t = s.trim();
+        while (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) t = t.substring(1, t.length() - 1).trim();
+        if (t.length() >= 2 && t.startsWith("“") && t.endsWith("”")) t = t.substring(1, t.length() - 1).trim();
+        return t;
+    }
+
+    private static EplAst.ConstDecl parseConst(String arg, int line) {
+        String[] parts = splitTopLevel(arg, line);
+        if (parts.length < 2) throw new ParseError(line, ".常量 的写法是 .常量 名字, \"值\", 公开属性, 说明");
+        String name = parts[0].trim();
+        requireIdentifier(name, line, "常量名");
+        String raw = unquoteSlot(parts[1]);
+        if (raw.isEmpty()) throw new ParseError(line, "常量的值不能是空的: " + name);
+        if (parts.length >= 3) {
+            String slot3 = parts[2].trim();
+            if (!slot3.isEmpty() && !slot3.equals("公开")) throw new ParseError(line, ".常量 的第 3 个字段只能是空或 公开: " + name);
+        }
+        return new EplAst.ConstDecl(name, raw, line);
     }
 
     private static void checkDuplicate(List<EplAst.VarDecl> list, EplAst.VarDecl v, int line) {

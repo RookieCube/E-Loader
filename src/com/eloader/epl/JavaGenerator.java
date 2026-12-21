@@ -19,6 +19,7 @@ public final class JavaGenerator {
     private final String modId;
     private final Map<String, EplAst.VarDecl> globals = new LinkedHashMap<>();
     private final Map<String, EplAst.Subroutine> subs = new LinkedHashMap<>();
+    private final Map<String, Typed> constants = new LinkedHashMap<>();
     private StringBuilder out;
     private int tempCounter = 0;
 
@@ -48,6 +49,12 @@ public final class JavaGenerator {
         for (EplAst.Subroutine s : program.subroutines) {
             if (subs.containsKey(s.name)) throw new GenError(s.line, "子程序重名: " + s.name);
             subs.put(s.name, s);
+        }
+        for (EplAst.ConstDecl c : program.constants) {
+            if (constants.containsKey(c.name) || globals.containsKey(c.name) || subs.containsKey(c.name)) {
+                throw new GenError(c.line, "名字被占用了: " + c.name);
+            }
+            constants.put(c.name, constValue(c));
         }
         String fqcn = ModNaming.mainClass(modId);
         int dot = fqcn.lastIndexOf('.');
@@ -107,12 +114,12 @@ public final class JavaGenerator {
         if (s instanceof EplAst.Assign a) {
             Typed v = genExpr(a.value, sc);
             EplType target = sc.vars.get(a.name);
-            if (target == null) throw new GenError(a.line, "变量没有声明过: " + a.name);
+            if (target == null) throw new GenError(a.line, "错误(10005): 找不到指定的变量名称“" + a.name + "”。");
             String code;
             if (v.type == target) code = v.code;
             else if (target == EplType.ANY) code = v.code;
             else if (target.isNumeric() && v.type.isNumeric()) code = coerceNum(v.code, v.type, target);
-            else throw new GenError(a.line, "不能把 " + v.type.eplName + " 赋给 " + target.eplName + " 类型的变量 " + a.name);
+            else throw new GenError(a.line, "错误(10004): 不能将“" + v.type.eplName + "”数据转换到“" + target.eplName + "”数据。");
             out.append(indent).append(a.name).append(" = ").append(code).append(";\n");
             return;
         }
@@ -242,7 +249,11 @@ public final class JavaGenerator {
         }
         if (e instanceof EplAst.VarRef v) {
             EplType t = sc.vars.get(v.name);
-            if (t == null) throw new GenError(v.line, "变量没有声明过: " + v.name);
+            if (t == null) {
+                Typed c = constants.get(v.name);
+                if (c != null) return c;
+                throw new GenError(v.line, "错误(10005): 找不到指定的变量名称“" + v.name + "”。");
+            }
             return new Typed(v.name, t);
         }
         if (e instanceof EplAst.Unary u) {
@@ -310,25 +321,59 @@ public final class JavaGenerator {
     private Typed genCall(EplAst.Call c, Scope sc) {
         Builtins.Def def = Builtins.get(c.name);
         if (def != null) {
-            if (c.args.size() != def.params.length) throw new GenError(c.line, c.name + " 需要 " + def.params.length + " 个参数，这里给了 " + c.args.size() + " 个");
+            if (c.args.size() > def.params.length) throw new GenError(c.line, "错误(10008): 调用命令“" + c.name + "”时传递的参数太多。");
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < def.params.length; i++) {
-                Typed a = genExpr(c.args.get(i), sc);
+                EplAst.Expr e = i < c.args.size() ? c.args.get(i) : null;
+                String code;
+                if (e == null) {
+                    if (i < def.required) throw new GenError(c.line, "错误(10008): 调用命令“" + c.name + "”时必填的参数没有给。");
+                    code = defaultValue(def.params[i]);
+                } else {
+                    Typed a = genExpr(e, sc);
+                    code = coerceArg(a, def.params[i], c.line, c.name);
+                }
                 if (i > 0) sb.append(", ");
-                sb.append(coerceArg(a, def.params[i], c.line, c.name));
+                sb.append(code);
             }
             return new Typed(def.owner + "." + def.javaName + "(" + sb + ")", def.ret);
         }
         EplAst.Subroutine sub = subs.get(c.name);
-        if (sub == null) throw new GenError(c.line, "没有这个子程序，也不是内置命令: " + c.name);
-        if (c.args.size() != sub.params.size()) throw new GenError(c.line, c.name + " 需要 " + sub.params.size() + " 个参数，这里给了 " + c.args.size() + " 个");
+        if (sub == null) throw new GenError(c.line, "错误(10002): 指定子程序或类方法名称“" + c.name + "”未找到。");
+        if (c.args.size() > sub.params.size()) throw new GenError(c.line, "错误(10008): 调用子程序“" + c.name + "”时传递的参数太多。");
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < sub.params.size(); i++) {
-            Typed a = genExpr(c.args.get(i), sc);
+            EplAst.Expr e = i < c.args.size() ? c.args.get(i) : null;
+            EplAst.VarDecl p = sub.params.get(i);
+            String code;
+            if (e == null) {
+                if (!p.optional) throw new GenError(c.line, "错误(10008): 调用子程序“" + c.name + "”时缺少必填参数“" + p.name + "”。");
+                code = defaultValue(p.type);
+            } else {
+                Typed a = genExpr(e, sc);
+                code = coerceArg(a, p.type, c.line, c.name);
+            }
             if (i > 0) sb.append(", ");
-            sb.append(coerceArg(a, sub.params.get(i).type, c.line, c.name));
+            sb.append(code);
         }
         return new Typed(c.name + "(" + sb + ")", sub.returnType);
+    }
+
+    private static Typed constValue(EplAst.ConstDecl c) {
+        String raw = c.rawValue;
+        if (raw.equals("真")) return new Typed("true", EplType.BOOL);
+        if (raw.equals("假")) return new Typed("false", EplType.BOOL);
+        if (raw.matches("-?\\d+")) {
+            try {
+                long v = Long.parseLong(raw);
+                if (v >= Integer.MIN_VALUE && v <= Integer.MAX_VALUE) return new Typed(Integer.toString((int) v), EplType.INT);
+                return new Typed(v + "L", EplType.LONG);
+            } catch (NumberFormatException ex) {
+                throw new GenError(c.line, "常量数字太大: " + raw);
+            }
+        }
+        if (raw.matches("-?\\d+\\.\\d+")) return new Typed(raw, EplType.DOUBLE);
+        return new Typed(javaString(raw), EplType.TEXT);
     }
 
     private String coerceArg(Typed a, EplType want, int line, String what) {

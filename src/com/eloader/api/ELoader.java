@@ -12,12 +12,15 @@ import java.nio.file.Path;
 public final class ELoader {
     private ELoader() {}
 
-    public static void 把这段话打印到服务器控制台里面去(String 要说的内容) {
+    // ---------- 写 ----------
+
+    public static void 输出日志(String 要说的内容) {
         System.out.println("[E-Loader/" + ELoaderRuntime.currentModId() + "] " + (要说的内容 == null ? "" : 要说的内容));
     }
 
-    public static int 弹出一个信息框但是服务器没有窗口所以只能打印到控制台(String 要说的内容) {
-        System.out.println("[E-Loader/" + ELoaderRuntime.currentModId() + "] " + (要说的内容 == null ? "" : 要说的内容));
+    public static int 信息框(String 内容, int 图标, String 标题, int 返回按键) {
+        String title = 标题 == null || 标题.isEmpty() ? "" : "[" + 标题 + "] ";
+        System.out.println("[E-Loader/" + ELoaderRuntime.currentModId() + "] " + title + (内容 == null ? "" : 内容));
         return 0;
     }
 
@@ -25,11 +28,13 @@ public final class ELoader {
         System.out.println("[E-Loader 调试输出] " + 要输出的东西);
     }
 
-    public static void 把一个子程序挂到这个类的这个方法的这个方法开头上面去(String 类的完整名字, String 方法的裸名字, String 子程序的名字) {
+    // ---------- 置 ----------
+
+    public static void 置钩子方法头(String 类的完整名字, String 方法的裸名字, String 子程序的名字) {
         挂(类的完整名字, 方法的裸名字, "head", 子程序的名字);
     }
 
-    public static void 把一个子程序挂到这个类的这个方法的这个方法结尾上面去(String 类的完整名字, String 方法的裸名字, String 子程序的名字) {
+    public static void 置钩子方法尾(String 类的完整名字, String 方法的裸名字, String 子程序的名字) {
         挂(类的完整名字, 方法的裸名字, "tail", 子程序的名字);
     }
 
@@ -42,15 +47,10 @@ public final class ELoader {
             throw new IllegalArgumentException("本模组里没有叫这个名字的无参子程序: " + 子程序的名字);
         }
         HookRegistry.register(类的完整名字, 方法的裸名字, 点子, new HookRegistry.Callback(modId, m.className(), 子程序的名字));
-        ELoaderRuntime.log("模组 " + modId + " 挂了钩子: " + 类的完整名字 + "#" + 方法的裸名字 + " [" + 点子 + "] -> " + 子程序的名字);
+        ELoaderRuntime.log("模组 " + modId + " 置了钩子: " + 类的完整名字 + "#" + 方法的裸名字 + " [" + 点子 + "] -> " + 子程序的名字);
     }
 
-    public static String 拿到当前正在加载的模组的唯一编号() { return ELoaderRuntime.currentModId(); }
-    public static String 拿到当前正在加载的模组外面显示的名字() { return ELoaderRuntime.currentMod().name(); }
-    public static String 拿到当前正在加载的模组的版本号() { return ELoaderRuntime.currentMod().version(); }
-    public static String 拿到当前正在加载的模组的专用文件夹的绝对路径() { return ELoaderRuntime.currentMod().dataDir().toString(); }
-
-    public static String 往当前模组的专用文件夹里面写一个文本文件(String 文件名, String 内容) {
+    public static String 置模组文本文件(String 文件名, String 内容) {
         try {
             Path dir = ELoaderRuntime.currentMod().dataDir();
             Path p = dir.resolve(文件名).normalize();
@@ -63,7 +63,14 @@ public final class ELoader {
         }
     }
 
-    public static String 从当前模组的专用文件夹里面读一个文本文件(String 文件名) {
+    // ---------- 取 ----------
+
+    public static String 取模组编号() { return ELoaderRuntime.currentModId(); }
+    public static String 取模组名字() { return ELoaderRuntime.currentMod().name(); }
+    public static String 取模组版本() { return ELoaderRuntime.currentMod().version(); }
+    public static String 取模组目录() { return ELoaderRuntime.currentMod().dataDir().toString(); }
+
+    public static String 取模组文本文件(String 文件名) {
         try {
             Path dir = ELoaderRuntime.currentMod().dataDir();
             Path p = dir.resolve(文件名).normalize();
@@ -75,19 +82,21 @@ public final class ELoader {
         }
     }
 
-    public static int 拿到这个服务器现在已经过去了多少个游戏刻() {
+    public static int 取服务器游戏刻() {
         return ELoaderHookRuntime.currentTickCount();
     }
 
-    public static void 让这个服务器马上停下来() {
+    public static boolean 取客户端是否运行() {
+        return ELoaderHookRuntime.isClientRunning();
+    }
+
+    // ---------- 停 ----------
+
+    public static void 停服务器() {
         ELoaderHookRuntime.stopServer();
     }
 
-    public static void 让这个客户端马上停下来别玩了() {
+    public static void 停客户端() {
         ELoaderHookRuntime.stopClient();
-    }
-
-    public static boolean 拿到这个客户端现在是不是还在运行() {
-        return ELoaderHookRuntime.isClientRunning();
     }
 }

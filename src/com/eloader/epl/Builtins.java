@@ -13,15 +13,21 @@ public final class Builtins {
         public final String owner;
         public final String javaName;
         public final EplType[] params;
-        public Def(String eplName, EplType ret, String owner, String javaName, EplType... params) {
-            this.eplName = eplName; this.ret = ret; this.owner = owner; this.javaName = javaName; this.params = params;
+        public final int required;
+        public Def(String eplName, EplType ret, String owner, String javaName, int required, EplType... params) {
+            this.eplName = eplName; this.ret = ret; this.owner = owner; this.javaName = javaName;
+            this.required = required; this.params = params;
         }
     }
 
     private static final Map<String, Def> BY_NAME = new LinkedHashMap<>();
 
     private static void add(String eplName, EplType ret, String owner, String javaName, EplType... params) {
-        BY_NAME.put(eplName, new Def(eplName, ret, owner, javaName, params));
+        addReq(eplName, ret, owner, javaName, params.length, params);
+    }
+
+    private static void addReq(String eplName, EplType ret, String owner, String javaName, int required, EplType... params) {
+        BY_NAME.put(eplName, new Def(eplName, ret, owner, javaName, required, params));
     }
 
     public static Def get(String name) { return BY_NAME.get(name); }
@@ -33,6 +39,7 @@ public final class Builtins {
         String R = "EplRuntime";
         String E = "com.eloader.api.ELoader";
 
+        // 核心支持库（通用命令）
         add("到文本", T, R, "到文本", A);
         add("到整数", I, R, "到整数", A);
         add("到长整数", L, R, "到长整数", A);
@@ -48,20 +55,23 @@ public final class Builtins {
         add("取现行时间戳", L, R, "取现行时间戳");
         add("求余数", I, R, "求余数", I, I);
 
-        add("信息框", I, E, "弹出一个信息框但是服务器没有窗口所以只能打印到控制台", T);
+        // 核心支持库里的窗口命令：服务器没有窗口，只能打到控制台
+        addReq("信息框", I, E, "信息框", 1, T, I, T, I);
         add("调试输出", V, E, "调试输出", A);
-        add("把这段话打印到服务器控制台里面去", V, E, "把这段话打印到服务器控制台里面去", T);
-        add("把一个子程序挂到这个类的这个方法的这个方法开头上面去", V, E, "把一个子程序挂到这个类的这个方法的这个方法开头上面去", T, T, T);
-        add("把一个子程序挂到这个类的这个方法的这个方法结尾上面去", V, E, "把一个子程序挂到这个类的这个方法的这个方法结尾上面去", T, T, T);
-        add("拿到当前正在加载的模组的唯一编号", T, E, "拿到当前正在加载的模组的唯一编号");
-        add("拿到当前正在加载的模组外面显示的名字", T, E, "拿到当前正在加载的模组外面显示的名字");
-        add("拿到当前正在加载的模组的版本号", T, E, "拿到当前正在加载的模组的版本号");
-        add("拿到当前正在加载的模组的专用文件夹的绝对路径", T, E, "拿到当前正在加载的模组的专用文件夹的绝对路径");
-        add("往当前模组的专用文件夹里面写一个文本文件", T, E, "往当前模组的专用文件夹里面写一个文本文件", T, T);
-        add("从当前模组的专用文件夹里面读一个文本文件", T, E, "从当前模组的专用文件夹里面读一个文本文件", T);
-        add("拿到这个服务器现在已经过去了多少个游戏刻", I, E, "拿到这个服务器现在已经过去了多少个游戏刻");
-        add("让这个服务器马上停下来", V, E, "让这个服务器马上停下来");
-        add("让这个客户端马上停下来别玩了", V, E, "让这个客户端马上停下来别玩了");
-        add("拿到这个客户端现在是不是还在运行", B, E, "拿到这个客户端现在是不是还在运行");
+
+        // E-Loader 支持库：取 / 置 / 停 / 输出 风格
+        add("输出日志", V, E, "输出日志", T);
+        add("置钩子方法头", V, E, "置钩子方法头", T, T, T);
+        add("置钩子方法尾", V, E, "置钩子方法尾", T, T, T);
+        add("取模组编号", T, E, "取模组编号");
+        add("取模组名字", T, E, "取模组名字");
+        add("取模组版本", T, E, "取模组版本");
+        add("取模组目录", T, E, "取模组目录");
+        add("置模组文本文件", T, E, "置模组文本文件", T, T);
+        add("取模组文本文件", T, E, "取模组文本文件", T);
+        add("取服务器游戏刻", I, E, "取服务器游戏刻");
+        add("停服务器", V, E, "停服务器");
+        add("停客户端", V, E, "停客户端");
+        add("取客户端是否运行", B, E, "取客户端是否运行");
     }
 }
