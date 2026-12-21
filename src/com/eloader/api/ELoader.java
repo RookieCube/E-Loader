@@ -143,6 +143,38 @@ public final class ELoader {
         挂("net.minecraft.client.gui.screens.Screen", "init", "head", 子程序名);
     }
 
+    public static void 登记鼠标事件(String 子程序名) {
+        挂("net.minecraft.client.MouseHandler", "onButton", "head", 子程序名);
+    }
+
+    public static int 取当前鼠标按键() {
+        return ELoaderHookRuntime.currentMouseButton();
+    }
+
+    public static int 取当前鼠标动作() {
+        return ELoaderHookRuntime.currentMouseAction();
+    }
+
+    public static void 注册按键绑定(String 键名字, int 键码, String 子程序名) {
+        com.eloader.core.KeyBindingRuntime.register(键名字, 键码, 子程序名);
+    }
+
+    public static void 置注册表项(String 类别, String 键, Object 值) {
+        com.eloader.core.Registries.put(类别, 键, 值);
+    }
+
+    public static Object 取注册表项(String 类别, String 键) {
+        return com.eloader.core.Registries.get(类别, 键);
+    }
+
+    public static int 取注册表项个数(String 类别) {
+        return com.eloader.core.Registries.size(类别);
+    }
+
+    public static String 取注册表项键(String 类别, int 序号) {
+        return com.eloader.core.Registries.keyAt(类别, 序号);
+    }
+
     public static Object 调用无参方法(Object 对象, String 方法名) {
         if (对象 == null) throw new IllegalArgumentException("对象是空的，没法调用方法: " + 方法名);
         try {

@@ -65,12 +65,14 @@ public final class ELoaderHookRuntime {
             else if (isInstanceOfNamed(host, "net.minecraft.client.Minecraft")) clientObject = host;
         }
         List<HookRegistry.Callback> list = HookRegistry.callbacks(key);
+        List<Runnable> internals = HookRegistry.internalActions(key);
         HookContext ctx = new HookContext(host, args == null ? new Object[0] : args, point, returnValue, defaultValue);
-        if (list == null || list.isEmpty()) return ctx;
+        if ((list == null || list.isEmpty()) && (internals == null || internals.isEmpty())) return ctx;
         HookContext prev = CURRENT.get();
         CURRENT.set(ctx);
         try {
-            for (HookRegistry.Callback cb : list) {
+            if (list != null) for (HookRegistry.Callback cb : list) {
+                if ("__internal__".equals(cb.modId())) continue;
                 try {
                     String cacheKey = cb.modId() + "#" + cb.subroutineName();
                     Method m = METHOD_CACHE.get(cacheKey);
@@ -94,10 +96,50 @@ public final class ELoaderHookRuntime {
                     ELoaderRuntime.log("调用钩子回调失败: " + cb.modId() + "/" + cb.subroutineName() + " -> " + t);
                 }
             }
+            if (internals != null) {
+                for (Runnable r : internals) {
+                    try {
+                        r.run();
+                    } catch (Throwable t) {
+                        ELoaderRuntime.log("内部钩子动作炸了: " + key + " -> " + t);
+                        t.printStackTrace(System.out);
+                    }
+                }
+            }
         } finally {
             if (prev == null) CURRENT.remove(); else CURRENT.set(prev);
         }
         return ctx;
+    }
+
+    public static int currentMouseButton() {
+        HookContext ctx = CURRENT.get();
+        if (ctx == null) return -1;
+        for (Object a : ctx.args) {
+            if (a != null && a.getClass().getName().equals("net.minecraft.client.input.MouseButtonInfo")) {
+                try {
+                    Object b = a.getClass().getMethod("button").invoke(a);
+                    if (b instanceof Number n) return n.intValue();
+                } catch (Throwable t) {
+                    ELoaderRuntime.log("取鼠标按键失败: " + t);
+                    return -1;
+                }
+            }
+        }
+        return -1;
+    }
+
+    public static int currentMouseAction() {
+        HookContext ctx = CURRENT.get();
+        if (ctx == null) return 0;
+        for (int i = 0; i < ctx.args.length; i++) {
+            Object a = ctx.args[i];
+            if (a != null && a.getClass().getName().equals("net.minecraft.client.input.MouseButtonInfo")) {
+                if (i + 1 < ctx.args.length && ctx.args[i + 1] instanceof Number n) return n.intValue();
+                return 0;
+            }
+        }
+        return 0;
     }
 
     private static boolean isInstanceOfNamed(Object o, String className) {

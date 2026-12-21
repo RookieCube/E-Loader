@@ -18,7 +18,7 @@ if ! DISPLAY="$DISPLAY_NAME" xdpyinfo >/dev/null 2>&1; then
   fi
 fi
 if ! command -v xdotool >/dev/null 2>&1; then
-  echo "需要 xdotool 来向 Xvfb 发送按键" >&2
+  echo "需要 xdotool 来向 Xvfb 发送键鼠事件" >&2
   exit 2
 fi
 
@@ -44,7 +44,11 @@ mkdir -p "$RUN/elmods"
     WID=$(DISPLAY="$DISPLAY_NAME" xdotool search --onlyvisible --name "Minecraft" 2>/dev/null | head -1 || true)
     if [ -n "${WID:-}" ]; then
       DISPLAY="$DISPLAY_NAME" xdotool windowfocus "$WID" 2>/dev/null || true
+      DISPLAY="$DISPLAY_NAME" xdotool mousemove --window "$WID" 100 100 click 1 2>/dev/null || true
+      sleep 0.3
       DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers a 2>/dev/null || true
+      sleep 0.3
+      DISPLAY="$DISPLAY_NAME" xdotool key --clearmodifiers b 2>/dev/null || true
     fi
     sleep 3
   done
@@ -59,9 +63,11 @@ if ! ELOADER_DISPLAY="$DISPLAY_NAME" timeout 240 ./eloader.sh --run-dir "$RUN" -
 fi
 kill "$SENDER" 2>/dev/null || true
 check "正在启动模组 com.eloader.example.keytest" "$RUN/run.log"
+check "注册表：个数 = 2，问候 = 你好，键 2 = 第二项" "$RUN/run.log"
 check "界面打开事件：" "$RUN/run.log"
 check "参数个数 = 2" "$RUN/run.log"
 check "按键事件：键码 = 65" "$RUN/run.log"
-check "收到 A 键，准备停止客户端" "$RUN/run.log"
+check "鼠标事件：按键 = 0" "$RUN/run.log"
+check "按键绑定 B 触发，键码 = 66" "$RUN/run.log"
 check "Stopping!" "$RUN/run.log"
-echo "按键与界面事件冒烟测试通过"
+echo "键鼠/按键绑定/注册表冒烟测试通过"
