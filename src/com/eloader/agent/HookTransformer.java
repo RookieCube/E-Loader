@@ -29,6 +29,10 @@ public final class HookTransformer implements ClassFileTransformer {
                     HookRegistry.MethodHooks mh = hooks.get(name);
                     if (mh == null || (mh.head.isEmpty() && mh.tail.isEmpty())) return mv;
                     if ((access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) return mv;
+                    if (name.equals("<init>") || name.equals("<clinit>")) {
+                        System.out.println("[E-Loader] 构造器和静态初始化块不支持挂钩子，跳过 " + dot + "#" + name);
+                        return mv;
+                    }
                     boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
                     boolean hasHead = !mh.head.isEmpty();
                     boolean hasTail = !mh.tail.isEmpty();

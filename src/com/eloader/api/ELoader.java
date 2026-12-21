@@ -82,4 +82,12 @@ public final class ELoader {
     public static void 让这个服务器马上停下来() {
         ELoaderHookRuntime.stopServer();
     }
+
+    public static void 让这个客户端马上停下来别玩了() {
+        ELoaderHookRuntime.stopClient();
+    }
+
+    public static boolean 拿到这个客户端现在是不是还在运行() {
+        return ELoaderHookRuntime.isClientRunning();
+    }
 }
