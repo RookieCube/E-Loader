@@ -16,6 +16,8 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -120,6 +122,16 @@ public final class EplCompiler {
             put(zos, "META-INF/eloader.ini", Files.readAllBytes(descFile));
             put(zos, mainClass.replace('.', '/') + ".class", Files.readAllBytes(classFile));
             put(zos, "源码/主程序.el", source.getBytes(StandardCharsets.UTF_8));
+            Path resDir = modDir.resolve("资源");
+            if (Files.isDirectory(resDir)) {
+                try (Stream<Path> walk = Files.walk(resDir)) {
+                    List<Path> resFiles = walk.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
+                    for (Path f : resFiles) {
+                        String rel = resDir.relativize(f).toString().replace('\\', '/');
+                        put(zos, rel, Files.readAllBytes(f));
+                    }
+                }
+            }
         }
         deleteTree(tmp);
         return new CompileResult(outElmod, id, mainClass, entry);

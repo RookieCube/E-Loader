@@ -113,6 +113,44 @@ public final class ELoader {
         return ELoaderHookRuntime.currentContext().cancelled;
     }
 
+    // ---------- 登记事件（ELoader 支持库，Fabric API 子集） ----------
+
+    public static void 登记客户端刻事件(String 子程序名) {
+        挂("net.minecraft.client.Minecraft", "tick", "head", 子程序名);
+    }
+
+    public static void 登记服务器刻事件(String 子程序名) {
+        挂("net.minecraft.server.MinecraftServer", "tickServer", "head", 子程序名);
+    }
+
+    public static void 登记服务器停止事件(String 子程序名) {
+        挂("net.minecraft.server.MinecraftServer", "stopServer", "tail", 子程序名);
+    }
+
+    public static void 登记客户端停止事件(String 子程序名) {
+        挂("net.minecraft.client.Minecraft", "stop", "tail", 子程序名);
+    }
+
+    public static void 登记界面渲染事件(String 子程序名) {
+        挂("net.minecraft.client.gui.screens.Screen", "extractRenderStateWithTooltipAndSubtitles", "head", 子程序名);
+    }
+
+    public static String 取模组资源文本(String 路径) {
+        try {
+            ELoaderRuntime.ModInstance m = ELoaderRuntime.currentMod();
+            String p = 路径.replace('\\', '/');
+            while (p.startsWith("/")) p = p.substring(1);
+            if (p.contains("..")) throw new IllegalArgumentException("资源路径不能包含 ..: " + 路径);
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(m.jar().toFile())) {
+                java.util.zip.ZipEntry e = zf.getEntry(p);
+                if (e == null) return "";
+                return new String(zf.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("读模组资源失败: " + e, e);
+        }
+    }
+
     // ---------- 钩子上下文里的取 / 置 ----------
 
     public static Object 取钩子宿主对象() {
