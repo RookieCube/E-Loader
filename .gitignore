@@ -1,0 +1,6 @@
+.work/
+.research/
+build/
+dist/
+libs/*.jar
+*.class
